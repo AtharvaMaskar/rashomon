@@ -1,0 +1,900 @@
+{"at":"2026-12-23T07:04:01.941Z","event":"watchdog: child started","pid":98091}
+{"at":"2026-12-23T07:04:02.812Z","event":"started","pid":98091}
+{"at":"2026-12-23T07:04:02.824Z","caseId":"22f4235c742b","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:04:02.867Z","caseId":"22f4235c742b","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:02.868Z","caseId":"22f4235c742b","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:04:02.868Z","caseId":"22f4235c742b","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:02.869Z","caseId":"22f4235c742b","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:04:09.457Z","caseId":"22f4235c742b","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:09.457Z","caseId":"22f4235c742b","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:04:15.769Z","caseId":"22f4235c742b","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:15.770Z","caseId":"22f4235c742b","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:04:23.446Z","caseId":"22f4235c742b","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.447Z","caseId":"22f4235c742b","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:04:23.447Z","caseId":"22f4235c742b","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.448Z","caseId":"22f4235c742b","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:04:23.448Z","caseId":"22f4235c742b","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.450Z","caseId":"22f4235c742b","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:04:23.450Z","caseId":"22f4235c742b","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.451Z","caseId":"22f4235c742b","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:04:23.451Z","caseId":"22f4235c742b","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.452Z","caseId":"22f4235c742b","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:04:23.452Z","caseId":"22f4235c742b","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.453Z","caseId":"22f4235c742b","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:04:23.453Z","caseId":"22f4235c742b","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.454Z","caseId":"22f4235c742b","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:04:23.455Z","caseId":"22f4235c742b","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:23.457Z","event":"case finished","caseId":"22f4235c742b","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:04:29.382Z","event":"invalid suggestion","team":"team-1","why":"taxableAnnualIncome must be a number between -1e9 and 1e9"}
+{"at":"2026-12-23T07:04:29.383Z","event":"scout","team":"team-1","targetId":"calculatePersonalAllowance","angle":"money","suggestions":4}
+{"at":"2026-12-23T07:04:29.383Z","event":"repeat","team":"team-1","targetId":"calculatePersonalAllowance","key":"[\"calculatePersonalAllowance\",\"2025/26\",null,[1,-1,1,\"whole\"]]"}
+{"at":"2026-12-23T07:04:29.384Z","event":"next square","team":"team-1","from":{"targetId":"calculatePersonalAllowance","angle":"money"},"to":{"targetId":"calculateEmployeeNationalInsurance:dated","angle":"money"}}
+{"at":"2026-12-23T07:04:29.386Z","caseId":"996eb4115a37","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:04:29.433Z","caseId":"996eb4115a37","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:29.433Z","caseId":"996eb4115a37","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:04:29.433Z","caseId":"996eb4115a37","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:29.434Z","caseId":"996eb4115a37","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:04:31.550Z","caseId":"996eb4115a37","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:31.552Z","caseId":"996eb4115a37","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:04:34.604Z","caseId":"996eb4115a37","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:34.605Z","caseId":"996eb4115a37","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:04:41.394Z","caseId":"996eb4115a37","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.395Z","caseId":"996eb4115a37","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:04:41.395Z","caseId":"996eb4115a37","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.397Z","caseId":"996eb4115a37","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:04:41.397Z","caseId":"996eb4115a37","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.397Z","caseId":"996eb4115a37","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:04:41.398Z","caseId":"996eb4115a37","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.399Z","caseId":"996eb4115a37","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:04:41.399Z","caseId":"996eb4115a37","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.400Z","caseId":"996eb4115a37","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:04:41.400Z","caseId":"996eb4115a37","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.401Z","caseId":"996eb4115a37","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:04:41.401Z","caseId":"996eb4115a37","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.403Z","caseId":"996eb4115a37","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:04:41.404Z","caseId":"996eb4115a37","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.409Z","event":"case finished","caseId":"996eb4115a37","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:04:41.412Z","caseId":"242f426ededb","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:04:41.482Z","caseId":"242f426ededb","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.483Z","caseId":"242f426ededb","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:04:41.483Z","caseId":"242f426ededb","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:41.483Z","caseId":"242f426ededb","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:04:44.669Z","caseId":"242f426ededb","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:44.669Z","caseId":"242f426ededb","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:04:47.278Z","caseId":"242f426ededb","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:47.279Z","caseId":"242f426ededb","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:04:53.761Z","caseId":"242f426ededb","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:53.761Z","caseId":"242f426ededb","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:04:53.762Z","caseId":"242f426ededb","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:04:53.762Z","caseId":"242f426ededb","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:05:13.525Z","caseId":"242f426ededb","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:05:13.527Z","caseId":"242f426ededb","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:05:14.956Z","caseId":"242f426ededb","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:05:14.957Z","caseId":"242f426ededb","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:05:20.916Z","caseId":"242f426ededb","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:05:20.918Z","caseId":"242f426ededb","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:05:47.646Z","caseId":"242f426ededb","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:05:47.647Z","caseId":"242f426ededb","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:09:13.323Z","caseId":"242f426ededb","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:13.324Z","caseId":"242f426ededb","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:09:13.328Z","caseId":"242f426ededb","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:13.330Z","event":"case finished","caseId":"242f426ededb","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:09:13.333Z","caseId":"dc6e4f899acf","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:09:13.642Z","caseId":"dc6e4f899acf","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:13.642Z","caseId":"dc6e4f899acf","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:09:13.643Z","caseId":"dc6e4f899acf","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:13.643Z","caseId":"dc6e4f899acf","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:09:17.445Z","caseId":"dc6e4f899acf","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:17.445Z","caseId":"dc6e4f899acf","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:09:21.224Z","caseId":"dc6e4f899acf","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:21.224Z","caseId":"dc6e4f899acf","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:09:33.293Z","caseId":"dc6e4f899acf","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:33.295Z","caseId":"dc6e4f899acf","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:09:33.295Z","caseId":"dc6e4f899acf","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:09:33.296Z","caseId":"dc6e4f899acf","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:10:00.960Z","caseId":"dc6e4f899acf","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:10:00.962Z","caseId":"dc6e4f899acf","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:10:02.529Z","caseId":"dc6e4f899acf","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:10:02.530Z","caseId":"dc6e4f899acf","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:10:10.385Z","caseId":"dc6e4f899acf","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:10:10.386Z","caseId":"dc6e4f899acf","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:10:45.186Z","caseId":"dc6e4f899acf","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:10:45.187Z","caseId":"dc6e4f899acf","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:12:27.563Z","caseId":"dc6e4f899acf","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:27.567Z","caseId":"dc6e4f899acf","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:12:27.572Z","caseId":"dc6e4f899acf","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:27.575Z","event":"case finished","caseId":"dc6e4f899acf","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:12:27.580Z","caseId":"9df7a76a86eb","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:12:27.626Z","caseId":"9df7a76a86eb","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:27.626Z","caseId":"9df7a76a86eb","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:12:27.627Z","caseId":"9df7a76a86eb","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:27.628Z","caseId":"9df7a76a86eb","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:12:40.435Z","caseId":"9df7a76a86eb","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:40.436Z","caseId":"9df7a76a86eb","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:12:54.074Z","caseId":"9df7a76a86eb","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:12:54.076Z","caseId":"9df7a76a86eb","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:13:07.387Z","caseId":"9df7a76a86eb","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:13:07.388Z","caseId":"9df7a76a86eb","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:13:07.389Z","caseId":"9df7a76a86eb","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:13:07.390Z","caseId":"9df7a76a86eb","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:13:38.070Z","caseId":"9df7a76a86eb","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:13:38.072Z","caseId":"9df7a76a86eb","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:13:39.753Z","caseId":"9df7a76a86eb","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:13:39.755Z","caseId":"9df7a76a86eb","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:13:47.907Z","caseId":"9df7a76a86eb","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:13:47.909Z","caseId":"9df7a76a86eb","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:13:49.202Z","event":"watchdog: deliberate kill (chaos)","pid":98091}
+{"at":"2026-12-23T07:13:49.212Z","event":"watchdog: child ended","code":null,"signal":"SIGKILL"}
+{"at":"2026-12-23T07:13:54.214Z","event":"watchdog: child started","pid":76473}
+{"at":"2026-12-23T07:13:55.556Z","event":"restarted","pid":76473,"secondsSinceLast":8}
+{"at":"2026-12-23T07:13:55.567Z","caseId":"9df7a76a86eb","event":"resume","phase":"after_superstep","next":["gate"]}
+{"at":"2026-12-23T07:13:55.573Z","caseId":"9df7a76a86eb","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:14:11.469Z","caseId":"9df7a76a86eb","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:14:11.475Z","caseId":"9df7a76a86eb","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:15:52.931Z","caseId":"9df7a76a86eb","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:15:52.935Z","caseId":"9df7a76a86eb","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:15:52.937Z","caseId":"9df7a76a86eb","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:15:52.944Z","event":"case finished","caseId":"9df7a76a86eb","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:16:00.095Z","event":"scout","team":"team-2","targetId":"calculateIncomeTax","angle":"time","suggestions":5}
+{"at":"2026-12-23T07:16:00.097Z","event":"next square","team":"team-2","from":{"targetId":"calculateIncomeTax","angle":"time"},"to":{"targetId":"calculateEmployerNationalInsurance","angle":"money"}}
+{"at":"2026-12-23T07:16:00.102Z","caseId":"13096c657efa","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:16:00.166Z","caseId":"13096c657efa","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:00.166Z","caseId":"13096c657efa","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:16:00.167Z","caseId":"13096c657efa","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:00.167Z","caseId":"13096c657efa","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:16:02.158Z","caseId":"13096c657efa","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:02.159Z","caseId":"13096c657efa","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:16:04.466Z","caseId":"13096c657efa","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:04.467Z","caseId":"13096c657efa","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:16:07.751Z","caseId":"13096c657efa","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.752Z","caseId":"13096c657efa","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:16:07.752Z","caseId":"13096c657efa","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.753Z","caseId":"13096c657efa","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:16:07.753Z","caseId":"13096c657efa","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.754Z","caseId":"13096c657efa","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:16:07.754Z","caseId":"13096c657efa","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.755Z","caseId":"13096c657efa","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:16:07.756Z","caseId":"13096c657efa","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.756Z","caseId":"13096c657efa","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:16:07.756Z","caseId":"13096c657efa","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.758Z","caseId":"13096c657efa","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:16:07.759Z","caseId":"13096c657efa","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.760Z","caseId":"13096c657efa","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:16:07.760Z","caseId":"13096c657efa","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.763Z","event":"case finished","caseId":"13096c657efa","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:16:07.765Z","caseId":"0af1b79df9be","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:16:07.818Z","caseId":"0af1b79df9be","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.819Z","caseId":"0af1b79df9be","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:16:07.819Z","caseId":"0af1b79df9be","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:07.819Z","caseId":"0af1b79df9be","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:16:10.134Z","caseId":"0af1b79df9be","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:10.134Z","caseId":"0af1b79df9be","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:16:12.679Z","caseId":"0af1b79df9be","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:12.680Z","caseId":"0af1b79df9be","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:16:15.366Z","caseId":"0af1b79df9be","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.367Z","caseId":"0af1b79df9be","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:16:15.367Z","caseId":"0af1b79df9be","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.369Z","caseId":"0af1b79df9be","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:16:15.369Z","caseId":"0af1b79df9be","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.370Z","caseId":"0af1b79df9be","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:16:15.370Z","caseId":"0af1b79df9be","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.371Z","caseId":"0af1b79df9be","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:16:15.372Z","caseId":"0af1b79df9be","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.373Z","caseId":"0af1b79df9be","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:16:15.375Z","caseId":"0af1b79df9be","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.377Z","caseId":"0af1b79df9be","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:16:15.382Z","caseId":"0af1b79df9be","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.383Z","caseId":"0af1b79df9be","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:16:15.384Z","caseId":"0af1b79df9be","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.386Z","event":"case finished","caseId":"0af1b79df9be","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:16:15.393Z","caseId":"806b43547c89","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:16:15.484Z","caseId":"806b43547c89","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.485Z","caseId":"806b43547c89","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:16:15.488Z","caseId":"806b43547c89","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:15.492Z","caseId":"806b43547c89","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:16:17.164Z","caseId":"806b43547c89","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:17.165Z","caseId":"806b43547c89","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:16:19.203Z","caseId":"806b43547c89","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:19.205Z","caseId":"806b43547c89","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:16:21.872Z","caseId":"806b43547c89","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.873Z","caseId":"806b43547c89","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:16:21.873Z","caseId":"806b43547c89","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.874Z","caseId":"806b43547c89","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:16:21.874Z","caseId":"806b43547c89","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.875Z","caseId":"806b43547c89","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:16:21.875Z","caseId":"806b43547c89","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.876Z","caseId":"806b43547c89","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:16:21.877Z","caseId":"806b43547c89","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.877Z","caseId":"806b43547c89","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:16:21.878Z","caseId":"806b43547c89","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.878Z","caseId":"806b43547c89","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:16:21.878Z","caseId":"806b43547c89","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.879Z","caseId":"806b43547c89","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:16:21.880Z","caseId":"806b43547c89","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.882Z","event":"case finished","caseId":"806b43547c89","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:16:21.885Z","caseId":"05593920f727","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:16:21.939Z","caseId":"05593920f727","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.940Z","caseId":"05593920f727","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:16:21.940Z","caseId":"05593920f727","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:21.940Z","caseId":"05593920f727","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:16:23.713Z","caseId":"05593920f727","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:23.714Z","caseId":"05593920f727","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:16:26.072Z","caseId":"05593920f727","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:26.073Z","caseId":"05593920f727","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:16:29.612Z","caseId":"05593920f727","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.614Z","caseId":"05593920f727","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:16:29.617Z","caseId":"05593920f727","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.618Z","caseId":"05593920f727","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:16:29.618Z","caseId":"05593920f727","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.624Z","caseId":"05593920f727","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:16:29.624Z","caseId":"05593920f727","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.626Z","caseId":"05593920f727","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:16:29.626Z","caseId":"05593920f727","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.627Z","caseId":"05593920f727","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:16:29.627Z","caseId":"05593920f727","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.628Z","caseId":"05593920f727","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:16:29.628Z","caseId":"05593920f727","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.629Z","caseId":"05593920f727","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:16:29.630Z","caseId":"05593920f727","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.632Z","event":"case finished","caseId":"05593920f727","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:16:29.640Z","caseId":"aab480921e6e","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:16:29.699Z","caseId":"aab480921e6e","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.700Z","caseId":"aab480921e6e","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:16:29.700Z","caseId":"aab480921e6e","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:29.702Z","caseId":"aab480921e6e","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:16:33.726Z","caseId":"aab480921e6e","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:33.727Z","caseId":"aab480921e6e","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:16:41.106Z","caseId":"aab480921e6e","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:41.108Z","caseId":"aab480921e6e","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:16:52.754Z","caseId":"aab480921e6e","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:52.756Z","caseId":"aab480921e6e","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:16:52.758Z","caseId":"aab480921e6e","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:16:52.759Z","caseId":"aab480921e6e","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:17:27.963Z","caseId":"aab480921e6e","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:17:27.967Z","caseId":"aab480921e6e","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:17:30.873Z","caseId":"aab480921e6e","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:17:30.874Z","caseId":"aab480921e6e","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:17:36.731Z","caseId":"aab480921e6e","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:17:36.735Z","caseId":"aab480921e6e","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:18:02.886Z","caseId":"aab480921e6e","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:02.888Z","caseId":"aab480921e6e","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:18:02.889Z","caseId":"aab480921e6e","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:02.890Z","caseId":"aab480921e6e","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:18:02.893Z","caseId":"aab480921e6e","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:02.897Z","event":"case finished","caseId":"aab480921e6e","status":"needs-approval","reason":"the code differs from what the witnesses agreed; a person must decide on the possible fix (SonarQube gate OK)"}
+{"at":"2026-12-23T07:18:02.900Z","caseId":"572a3a224f82","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:18:02.956Z","caseId":"572a3a224f82","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:02.956Z","caseId":"572a3a224f82","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:18:02.957Z","caseId":"572a3a224f82","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:02.957Z","caseId":"572a3a224f82","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:18:04.780Z","caseId":"572a3a224f82","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:04.781Z","caseId":"572a3a224f82","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:18:07.041Z","caseId":"572a3a224f82","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:07.041Z","caseId":"572a3a224f82","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:18:09.554Z","caseId":"572a3a224f82","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.554Z","caseId":"572a3a224f82","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:18:09.555Z","caseId":"572a3a224f82","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.559Z","caseId":"572a3a224f82","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:18:09.560Z","caseId":"572a3a224f82","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.561Z","caseId":"572a3a224f82","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:18:09.561Z","caseId":"572a3a224f82","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.562Z","caseId":"572a3a224f82","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:18:09.562Z","caseId":"572a3a224f82","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.563Z","caseId":"572a3a224f82","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:18:09.564Z","caseId":"572a3a224f82","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.565Z","caseId":"572a3a224f82","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:18:09.565Z","caseId":"572a3a224f82","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.566Z","caseId":"572a3a224f82","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:18:09.566Z","caseId":"572a3a224f82","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:09.568Z","event":"case finished","caseId":"572a3a224f82","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:18:16.840Z","event":"scout","team":"team-3","targetId":"calculateIncomeTax:cumulative","angle":"people","suggestions":5}
+{"at":"2026-12-23T07:18:16.841Z","event":"next square","team":"team-3","from":{"targetId":"calculateIncomeTax:cumulative","angle":"people"},"to":{"targetId":"calculateEmployerNationalInsurance:dated","angle":"money"}}
+{"at":"2026-12-23T07:18:16.843Z","caseId":"12fe9831e5be","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:18:16.890Z","caseId":"12fe9831e5be","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:16.891Z","caseId":"12fe9831e5be","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:18:16.892Z","caseId":"12fe9831e5be","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:16.892Z","caseId":"12fe9831e5be","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:18:18.668Z","caseId":"12fe9831e5be","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:18.672Z","caseId":"12fe9831e5be","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:18:20.897Z","caseId":"12fe9831e5be","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:20.905Z","caseId":"12fe9831e5be","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:18:23.981Z","caseId":"12fe9831e5be","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.982Z","caseId":"12fe9831e5be","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:18:23.983Z","caseId":"12fe9831e5be","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.984Z","caseId":"12fe9831e5be","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:18:23.985Z","caseId":"12fe9831e5be","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.986Z","caseId":"12fe9831e5be","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:18:23.986Z","caseId":"12fe9831e5be","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.987Z","caseId":"12fe9831e5be","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:18:23.988Z","caseId":"12fe9831e5be","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.990Z","caseId":"12fe9831e5be","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:18:23.991Z","caseId":"12fe9831e5be","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.993Z","caseId":"12fe9831e5be","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:18:23.993Z","caseId":"12fe9831e5be","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:23.996Z","caseId":"12fe9831e5be","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:18:24.000Z","caseId":"12fe9831e5be","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:24.006Z","event":"case finished","caseId":"12fe9831e5be","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:18:24.011Z","caseId":"1cd79010984b","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:18:24.069Z","caseId":"1cd79010984b","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:24.070Z","caseId":"1cd79010984b","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:18:24.070Z","caseId":"1cd79010984b","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:24.071Z","caseId":"1cd79010984b","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:18:28.901Z","caseId":"1cd79010984b","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:28.902Z","caseId":"1cd79010984b","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:18:35.066Z","caseId":"1cd79010984b","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:35.068Z","caseId":"1cd79010984b","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:18:55.319Z","caseId":"1cd79010984b","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:55.320Z","caseId":"1cd79010984b","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:18:55.320Z","caseId":"1cd79010984b","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:18:55.322Z","caseId":"1cd79010984b","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:19:11.651Z","caseId":"1cd79010984b","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:19:11.652Z","caseId":"1cd79010984b","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:19:14.972Z","caseId":"1cd79010984b","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:19:14.973Z","caseId":"1cd79010984b","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:19:20.824Z","caseId":"1cd79010984b","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:19:20.826Z","caseId":"1cd79010984b","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:19:47.018Z","caseId":"1cd79010984b","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:19:47.021Z","caseId":"1cd79010984b","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:21:29.265Z","caseId":"1cd79010984b","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:29.268Z","caseId":"1cd79010984b","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:21:29.271Z","caseId":"1cd79010984b","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:29.275Z","event":"case finished","caseId":"1cd79010984b","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:21:29.278Z","caseId":"35332e476108","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:21:29.328Z","caseId":"35332e476108","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:29.330Z","caseId":"35332e476108","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:21:29.330Z","caseId":"35332e476108","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:29.331Z","caseId":"35332e476108","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:21:38.470Z","caseId":"35332e476108","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:38.472Z","caseId":"35332e476108","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:21:50.119Z","caseId":"35332e476108","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:21:50.120Z","caseId":"35332e476108","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:22:16.527Z","caseId":"35332e476108","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.528Z","caseId":"35332e476108","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:22:16.529Z","caseId":"35332e476108","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.531Z","caseId":"35332e476108","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:22:16.531Z","caseId":"35332e476108","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.532Z","caseId":"35332e476108","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:22:16.532Z","caseId":"35332e476108","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.533Z","caseId":"35332e476108","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:22:16.533Z","caseId":"35332e476108","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.534Z","caseId":"35332e476108","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:22:16.538Z","caseId":"35332e476108","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.540Z","caseId":"35332e476108","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:22:16.540Z","caseId":"35332e476108","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.541Z","caseId":"35332e476108","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:22:16.541Z","caseId":"35332e476108","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.545Z","event":"case finished","caseId":"35332e476108","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:22:16.547Z","caseId":"e17dfb840b9b","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:22:16.602Z","caseId":"e17dfb840b9b","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.602Z","caseId":"e17dfb840b9b","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:22:16.603Z","caseId":"e17dfb840b9b","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:16.603Z","caseId":"e17dfb840b9b","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:22:26.463Z","event":"watchdog: deliberate kill (chaos)","pid":76473}
+{"at":"2026-12-23T07:22:26.474Z","event":"watchdog: child ended","code":null,"signal":"SIGKILL"}
+{"at":"2026-12-23T07:22:31.476Z","event":"watchdog: child started","pid":21914}
+{"at":"2026-12-23T07:22:32.839Z","event":"restarted","pid":21914,"secondsSinceLast":16}
+{"at":"2026-12-23T07:22:32.845Z","caseId":"e17dfb840b9b","event":"resume","phase":"after_superstep","next":["witness_1"]}
+{"at":"2026-12-23T07:22:32.853Z","caseId":"e17dfb840b9b","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:22:47.986Z","caseId":"e17dfb840b9b","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:47.988Z","caseId":"e17dfb840b9b","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:22:57.349Z","caseId":"e17dfb840b9b","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:22:57.349Z","caseId":"e17dfb840b9b","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:23:31.962Z","caseId":"e17dfb840b9b","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.963Z","caseId":"e17dfb840b9b","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:23:31.963Z","caseId":"e17dfb840b9b","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.964Z","caseId":"e17dfb840b9b","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:23:31.965Z","caseId":"e17dfb840b9b","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.966Z","caseId":"e17dfb840b9b","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:23:31.966Z","caseId":"e17dfb840b9b","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.967Z","caseId":"e17dfb840b9b","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:23:31.967Z","caseId":"e17dfb840b9b","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.968Z","caseId":"e17dfb840b9b","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:23:31.969Z","caseId":"e17dfb840b9b","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.970Z","caseId":"e17dfb840b9b","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:23:31.971Z","caseId":"e17dfb840b9b","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.972Z","caseId":"e17dfb840b9b","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:23:31.972Z","caseId":"e17dfb840b9b","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:31.977Z","event":"case finished","caseId":"e17dfb840b9b","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:23:31.980Z","caseId":"683f84482242","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:23:32.036Z","caseId":"683f84482242","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:32.037Z","caseId":"683f84482242","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:23:32.037Z","caseId":"683f84482242","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:32.038Z","caseId":"683f84482242","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:23:40.559Z","caseId":"683f84482242","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:40.561Z","caseId":"683f84482242","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:23:44.168Z","caseId":"683f84482242","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:44.168Z","caseId":"683f84482242","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:23:59.842Z","caseId":"683f84482242","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.843Z","caseId":"683f84482242","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:23:59.844Z","caseId":"683f84482242","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.845Z","caseId":"683f84482242","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:23:59.845Z","caseId":"683f84482242","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.846Z","caseId":"683f84482242","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:23:59.847Z","caseId":"683f84482242","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.848Z","caseId":"683f84482242","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:23:59.848Z","caseId":"683f84482242","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.858Z","caseId":"683f84482242","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:23:59.859Z","caseId":"683f84482242","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.861Z","caseId":"683f84482242","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:23:59.861Z","caseId":"683f84482242","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.862Z","caseId":"683f84482242","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:23:59.863Z","caseId":"683f84482242","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.866Z","event":"case finished","caseId":"683f84482242","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:23:59.870Z","caseId":"6f4ad3f2c650","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:23:59.925Z","caseId":"6f4ad3f2c650","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.926Z","caseId":"6f4ad3f2c650","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:23:59.927Z","caseId":"6f4ad3f2c650","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:23:59.927Z","caseId":"6f4ad3f2c650","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:01.866Z","caseId":"6f4ad3f2c650","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:01.867Z","caseId":"6f4ad3f2c650","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:04.176Z","caseId":"6f4ad3f2c650","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:04.177Z","caseId":"6f4ad3f2c650","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:07.207Z","caseId":"6f4ad3f2c650","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.209Z","caseId":"6f4ad3f2c650","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:07.210Z","caseId":"6f4ad3f2c650","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.211Z","caseId":"6f4ad3f2c650","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:07.214Z","caseId":"6f4ad3f2c650","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.215Z","caseId":"6f4ad3f2c650","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:07.215Z","caseId":"6f4ad3f2c650","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.216Z","caseId":"6f4ad3f2c650","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:07.216Z","caseId":"6f4ad3f2c650","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.217Z","caseId":"6f4ad3f2c650","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:07.217Z","caseId":"6f4ad3f2c650","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.218Z","caseId":"6f4ad3f2c650","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:07.218Z","caseId":"6f4ad3f2c650","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.219Z","caseId":"6f4ad3f2c650","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:07.220Z","caseId":"6f4ad3f2c650","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:07.221Z","event":"case finished","caseId":"6f4ad3f2c650","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:13.901Z","event":"scout","team":"team-4","targetId":"calculateEmployeeNationalInsurance","angle":"order","suggestions":5}
+{"at":"2026-12-23T07:24:13.902Z","event":"next square","team":"team-4","from":{"targetId":"calculateEmployeeNationalInsurance","angle":"order"},"to":{"targetId":"calculateClass2NationalInsurance","angle":"money"}}
+{"at":"2026-12-23T07:24:13.905Z","caseId":"9f52223405c6","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:13.965Z","caseId":"9f52223405c6","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:13.965Z","caseId":"9f52223405c6","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:13.966Z","caseId":"9f52223405c6","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:13.967Z","caseId":"9f52223405c6","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:16.073Z","caseId":"9f52223405c6","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:16.074Z","caseId":"9f52223405c6","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:18.114Z","caseId":"9f52223405c6","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:18.115Z","caseId":"9f52223405c6","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:20.708Z","caseId":"9f52223405c6","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.715Z","caseId":"9f52223405c6","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:20.716Z","caseId":"9f52223405c6","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.718Z","caseId":"9f52223405c6","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:20.719Z","caseId":"9f52223405c6","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.721Z","caseId":"9f52223405c6","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:20.721Z","caseId":"9f52223405c6","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.722Z","caseId":"9f52223405c6","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:20.722Z","caseId":"9f52223405c6","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.723Z","caseId":"9f52223405c6","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:20.724Z","caseId":"9f52223405c6","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.725Z","caseId":"9f52223405c6","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:20.725Z","caseId":"9f52223405c6","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.728Z","caseId":"9f52223405c6","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:20.729Z","caseId":"9f52223405c6","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.731Z","event":"case finished","caseId":"9f52223405c6","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:20.740Z","caseId":"444206f38f7d","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:20.791Z","caseId":"444206f38f7d","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.792Z","caseId":"444206f38f7d","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:20.792Z","caseId":"444206f38f7d","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:20.793Z","caseId":"444206f38f7d","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:22.425Z","caseId":"444206f38f7d","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:22.426Z","caseId":"444206f38f7d","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:24.952Z","caseId":"444206f38f7d","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:24.953Z","caseId":"444206f38f7d","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:28.576Z","caseId":"444206f38f7d","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.578Z","caseId":"444206f38f7d","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:28.578Z","caseId":"444206f38f7d","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.579Z","caseId":"444206f38f7d","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:28.579Z","caseId":"444206f38f7d","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.580Z","caseId":"444206f38f7d","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:28.580Z","caseId":"444206f38f7d","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.581Z","caseId":"444206f38f7d","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:28.581Z","caseId":"444206f38f7d","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.581Z","caseId":"444206f38f7d","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:28.582Z","caseId":"444206f38f7d","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.583Z","caseId":"444206f38f7d","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:28.583Z","caseId":"444206f38f7d","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.583Z","caseId":"444206f38f7d","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:28.584Z","caseId":"444206f38f7d","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.586Z","event":"case finished","caseId":"444206f38f7d","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:28.588Z","caseId":"7c30e1518da8","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:28.639Z","caseId":"7c30e1518da8","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.640Z","caseId":"7c30e1518da8","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:28.640Z","caseId":"7c30e1518da8","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:28.641Z","caseId":"7c30e1518da8","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:30.455Z","caseId":"7c30e1518da8","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:30.456Z","caseId":"7c30e1518da8","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:33.178Z","caseId":"7c30e1518da8","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:33.179Z","caseId":"7c30e1518da8","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:37.117Z","caseId":"7c30e1518da8","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.118Z","caseId":"7c30e1518da8","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:37.118Z","caseId":"7c30e1518da8","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.119Z","caseId":"7c30e1518da8","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:37.120Z","caseId":"7c30e1518da8","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.121Z","caseId":"7c30e1518da8","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:37.122Z","caseId":"7c30e1518da8","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.125Z","caseId":"7c30e1518da8","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:37.125Z","caseId":"7c30e1518da8","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.126Z","caseId":"7c30e1518da8","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:37.126Z","caseId":"7c30e1518da8","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.127Z","caseId":"7c30e1518da8","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:37.127Z","caseId":"7c30e1518da8","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.128Z","caseId":"7c30e1518da8","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:37.129Z","caseId":"7c30e1518da8","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.132Z","event":"case finished","caseId":"7c30e1518da8","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:37.134Z","caseId":"acf540885e2d","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:37.189Z","caseId":"acf540885e2d","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.189Z","caseId":"acf540885e2d","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:37.190Z","caseId":"acf540885e2d","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:37.190Z","caseId":"acf540885e2d","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:39.808Z","caseId":"acf540885e2d","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:39.809Z","caseId":"acf540885e2d","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:42.542Z","caseId":"acf540885e2d","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:42.543Z","caseId":"acf540885e2d","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:45.069Z","caseId":"acf540885e2d","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.070Z","caseId":"acf540885e2d","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:45.070Z","caseId":"acf540885e2d","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.071Z","caseId":"acf540885e2d","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:45.071Z","caseId":"acf540885e2d","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.072Z","caseId":"acf540885e2d","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:45.072Z","caseId":"acf540885e2d","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.073Z","caseId":"acf540885e2d","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:45.073Z","caseId":"acf540885e2d","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.074Z","caseId":"acf540885e2d","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:45.074Z","caseId":"acf540885e2d","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.075Z","caseId":"acf540885e2d","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:45.075Z","caseId":"acf540885e2d","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.076Z","caseId":"acf540885e2d","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:45.076Z","caseId":"acf540885e2d","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.078Z","event":"case finished","caseId":"acf540885e2d","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:45.080Z","caseId":"8fcbca15ac52","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:45.139Z","caseId":"8fcbca15ac52","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.139Z","caseId":"8fcbca15ac52","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:45.140Z","caseId":"8fcbca15ac52","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:45.140Z","caseId":"8fcbca15ac52","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:47.030Z","caseId":"8fcbca15ac52","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:47.031Z","caseId":"8fcbca15ac52","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:49.026Z","caseId":"8fcbca15ac52","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:49.028Z","caseId":"8fcbca15ac52","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:51.113Z","caseId":"8fcbca15ac52","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.114Z","caseId":"8fcbca15ac52","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:51.115Z","caseId":"8fcbca15ac52","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.116Z","caseId":"8fcbca15ac52","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:51.116Z","caseId":"8fcbca15ac52","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.116Z","caseId":"8fcbca15ac52","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:51.117Z","caseId":"8fcbca15ac52","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.118Z","caseId":"8fcbca15ac52","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:51.118Z","caseId":"8fcbca15ac52","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.119Z","caseId":"8fcbca15ac52","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:51.121Z","caseId":"8fcbca15ac52","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.128Z","caseId":"8fcbca15ac52","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:51.129Z","caseId":"8fcbca15ac52","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.129Z","caseId":"8fcbca15ac52","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:51.130Z","caseId":"8fcbca15ac52","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.133Z","event":"case finished","caseId":"8fcbca15ac52","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:24:51.138Z","caseId":"994308ae0c83","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:24:51.223Z","caseId":"994308ae0c83","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.223Z","caseId":"994308ae0c83","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:24:51.223Z","caseId":"994308ae0c83","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:51.224Z","caseId":"994308ae0c83","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:24:52.968Z","caseId":"994308ae0c83","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:52.969Z","caseId":"994308ae0c83","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:24:54.789Z","caseId":"994308ae0c83","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:54.789Z","caseId":"994308ae0c83","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:24:57.210Z","caseId":"994308ae0c83","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.211Z","caseId":"994308ae0c83","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:24:57.212Z","caseId":"994308ae0c83","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.212Z","caseId":"994308ae0c83","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:24:57.213Z","caseId":"994308ae0c83","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.213Z","caseId":"994308ae0c83","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:24:57.214Z","caseId":"994308ae0c83","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.214Z","caseId":"994308ae0c83","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:24:57.214Z","caseId":"994308ae0c83","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.215Z","caseId":"994308ae0c83","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:24:57.215Z","caseId":"994308ae0c83","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.216Z","caseId":"994308ae0c83","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:24:57.216Z","caseId":"994308ae0c83","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.217Z","caseId":"994308ae0c83","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:24:57.217Z","caseId":"994308ae0c83","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:24:57.220Z","event":"case finished","caseId":"994308ae0c83","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:25:06.027Z","event":"invalid suggestion","team":"team-1","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:25:06.027Z","event":"invalid suggestion","team":"team-1","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:25:06.027Z","event":"invalid suggestion","team":"team-1","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:25:06.027Z","event":"invalid suggestion","team":"team-1","why":"undeclared or malformed field: rateBasis"}
+{"at":"2026-12-23T07:25:06.027Z","event":"scout","team":"team-1","targetId":"calculateEmployeeNationalInsurance:dated","angle":"money","suggestions":1}
+{"at":"2026-12-23T07:25:06.028Z","event":"next square","team":"team-1","from":{"targetId":"calculateEmployeeNationalInsurance:dated","angle":"money"},"to":{"targetId":"calculateClass3NationalInsurance","angle":"money"}}
+{"at":"2026-12-23T07:25:06.031Z","caseId":"94b52ffe1287","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:25:06.091Z","caseId":"94b52ffe1287","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:06.092Z","caseId":"94b52ffe1287","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:25:06.092Z","caseId":"94b52ffe1287","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:06.093Z","caseId":"94b52ffe1287","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:25:07.800Z","caseId":"94b52ffe1287","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:07.800Z","caseId":"94b52ffe1287","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:25:10.298Z","caseId":"94b52ffe1287","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:10.299Z","caseId":"94b52ffe1287","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:25:20.349Z","caseId":"94b52ffe1287","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.350Z","caseId":"94b52ffe1287","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:25:20.351Z","caseId":"94b52ffe1287","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.352Z","caseId":"94b52ffe1287","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:25:20.352Z","caseId":"94b52ffe1287","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.353Z","caseId":"94b52ffe1287","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:25:20.353Z","caseId":"94b52ffe1287","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.354Z","caseId":"94b52ffe1287","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:25:20.354Z","caseId":"94b52ffe1287","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.355Z","caseId":"94b52ffe1287","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:25:20.355Z","caseId":"94b52ffe1287","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.356Z","caseId":"94b52ffe1287","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:25:20.357Z","caseId":"94b52ffe1287","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.358Z","caseId":"94b52ffe1287","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:25:20.358Z","caseId":"94b52ffe1287","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.362Z","event":"case finished","caseId":"94b52ffe1287","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:25:20.367Z","caseId":"aa56b40af8d1","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:25:20.427Z","caseId":"aa56b40af8d1","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.428Z","caseId":"aa56b40af8d1","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:25:20.428Z","caseId":"aa56b40af8d1","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:20.429Z","caseId":"aa56b40af8d1","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:25:25.425Z","caseId":"aa56b40af8d1","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:25.426Z","caseId":"aa56b40af8d1","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:25:28.674Z","caseId":"aa56b40af8d1","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:28.674Z","caseId":"aa56b40af8d1","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:25:38.386Z","caseId":"aa56b40af8d1","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:38.387Z","caseId":"aa56b40af8d1","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:25:38.387Z","caseId":"aa56b40af8d1","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:38.388Z","caseId":"aa56b40af8d1","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:25:56.073Z","caseId":"aa56b40af8d1","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:56.075Z","caseId":"aa56b40af8d1","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:25:57.468Z","caseId":"aa56b40af8d1","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:25:57.469Z","caseId":"aa56b40af8d1","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:26:04.328Z","caseId":"aa56b40af8d1","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:26:04.329Z","caseId":"aa56b40af8d1","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:26:46.789Z","caseId":"aa56b40af8d1","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:26:46.790Z","caseId":"aa56b40af8d1","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:28:29.133Z","caseId":"aa56b40af8d1","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:29.136Z","caseId":"aa56b40af8d1","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:28:29.138Z","caseId":"aa56b40af8d1","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:29.141Z","event":"case finished","caseId":"aa56b40af8d1","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:28:38.440Z","event":"scout","team":"team-2","targetId":"calculateEmployerNationalInsurance","angle":"money","suggestions":5}
+{"at":"2026-12-23T07:28:38.441Z","event":"next square","team":"team-2","from":{"targetId":"calculateEmployerNationalInsurance","angle":"money"},"to":{"targetId":"calculateClass4NationalInsurance","angle":"money"}}
+{"at":"2026-12-23T07:28:38.443Z","caseId":"10f5ba5f3981","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:28:38.494Z","caseId":"10f5ba5f3981","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:38.494Z","caseId":"10f5ba5f3981","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:28:38.495Z","caseId":"10f5ba5f3981","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:38.495Z","caseId":"10f5ba5f3981","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:28:42.197Z","caseId":"10f5ba5f3981","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:42.199Z","caseId":"10f5ba5f3981","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:28:46.025Z","caseId":"10f5ba5f3981","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:46.026Z","caseId":"10f5ba5f3981","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:28:54.723Z","caseId":"10f5ba5f3981","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:54.725Z","caseId":"10f5ba5f3981","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:28:54.725Z","caseId":"10f5ba5f3981","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:28:54.726Z","caseId":"10f5ba5f3981","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:29:14.227Z","caseId":"10f5ba5f3981","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:29:14.228Z","caseId":"10f5ba5f3981","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:29:16.645Z","caseId":"10f5ba5f3981","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:29:16.647Z","caseId":"10f5ba5f3981","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:29:22.393Z","caseId":"10f5ba5f3981","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:29:22.395Z","caseId":"10f5ba5f3981","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:29:48.580Z","caseId":"10f5ba5f3981","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:29:48.581Z","caseId":"10f5ba5f3981","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:30:13.005Z","event":"watchdog: deliberate kill (chaos)","pid":21914}
+{"at":"2026-12-23T07:30:13.016Z","event":"watchdog: child ended","code":null,"signal":"SIGKILL"}
+{"at":"2026-12-23T07:30:18.019Z","event":"watchdog: child started","pid":77148}
+{"at":"2026-12-23T07:30:19.232Z","event":"restarted","pid":77148,"secondsSinceLast":31}
+{"at":"2026-12-23T07:30:19.241Z","caseId":"10f5ba5f3981","event":"resume","phase":"after_superstep","next":["merge"]}
+{"at":"2026-12-23T07:30:19.246Z","caseId":"10f5ba5f3981","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:01.069Z","caseId":"10f5ba5f3981","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:01.077Z","caseId":"10f5ba5f3981","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:01.080Z","caseId":"10f5ba5f3981","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:01.086Z","event":"case finished","caseId":"10f5ba5f3981","status":"merged","reason":"the proven test passed SonarQube and was merged"}
+{"at":"2026-12-23T07:32:01.091Z","caseId":"c78e144b0ab0","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:32:01.144Z","caseId":"c78e144b0ab0","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:01.145Z","caseId":"c78e144b0ab0","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:32:01.146Z","caseId":"c78e144b0ab0","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:01.146Z","caseId":"c78e144b0ab0","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:32:04.846Z","caseId":"c78e144b0ab0","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:04.847Z","caseId":"c78e144b0ab0","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:32:08.605Z","caseId":"c78e144b0ab0","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:08.606Z","caseId":"c78e144b0ab0","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:32:14.554Z","caseId":"c78e144b0ab0","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.556Z","caseId":"c78e144b0ab0","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:32:14.557Z","caseId":"c78e144b0ab0","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.558Z","caseId":"c78e144b0ab0","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:32:14.559Z","caseId":"c78e144b0ab0","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.560Z","caseId":"c78e144b0ab0","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:32:14.560Z","caseId":"c78e144b0ab0","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.561Z","caseId":"c78e144b0ab0","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:32:14.562Z","caseId":"c78e144b0ab0","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.562Z","caseId":"c78e144b0ab0","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:32:14.563Z","caseId":"c78e144b0ab0","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.563Z","caseId":"c78e144b0ab0","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:14.563Z","caseId":"c78e144b0ab0","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.566Z","caseId":"c78e144b0ab0","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:14.570Z","caseId":"c78e144b0ab0","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.574Z","event":"case finished","caseId":"c78e144b0ab0","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:32:14.576Z","caseId":"f502946f965c","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:32:14.635Z","caseId":"f502946f965c","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.636Z","caseId":"f502946f965c","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:32:14.636Z","caseId":"f502946f965c","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:14.637Z","caseId":"f502946f965c","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:32:16.303Z","caseId":"f502946f965c","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:16.304Z","caseId":"f502946f965c","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:32:18.347Z","caseId":"f502946f965c","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:18.348Z","caseId":"f502946f965c","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:32:21.213Z","caseId":"f502946f965c","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.213Z","caseId":"f502946f965c","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:32:21.214Z","caseId":"f502946f965c","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.215Z","caseId":"f502946f965c","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:32:21.215Z","caseId":"f502946f965c","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.216Z","caseId":"f502946f965c","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:32:21.216Z","caseId":"f502946f965c","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.216Z","caseId":"f502946f965c","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:32:21.217Z","caseId":"f502946f965c","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.217Z","caseId":"f502946f965c","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:32:21.218Z","caseId":"f502946f965c","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.219Z","caseId":"f502946f965c","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:21.219Z","caseId":"f502946f965c","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.219Z","caseId":"f502946f965c","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:21.220Z","caseId":"f502946f965c","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.222Z","event":"case finished","caseId":"f502946f965c","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:32:21.225Z","caseId":"c4b0b449232b","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:32:21.266Z","caseId":"c4b0b449232b","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.267Z","caseId":"c4b0b449232b","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:32:21.267Z","caseId":"c4b0b449232b","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:21.267Z","caseId":"c4b0b449232b","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:32:25.307Z","caseId":"c4b0b449232b","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:25.308Z","caseId":"c4b0b449232b","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:32:29.590Z","caseId":"c4b0b449232b","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:29.592Z","caseId":"c4b0b449232b","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:32:35.811Z","caseId":"c4b0b449232b","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.813Z","caseId":"c4b0b449232b","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:32:35.814Z","caseId":"c4b0b449232b","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.815Z","caseId":"c4b0b449232b","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:32:35.815Z","caseId":"c4b0b449232b","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.816Z","caseId":"c4b0b449232b","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:32:35.816Z","caseId":"c4b0b449232b","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.817Z","caseId":"c4b0b449232b","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:32:35.818Z","caseId":"c4b0b449232b","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.819Z","caseId":"c4b0b449232b","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:32:35.819Z","caseId":"c4b0b449232b","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.820Z","caseId":"c4b0b449232b","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:35.820Z","caseId":"c4b0b449232b","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.821Z","caseId":"c4b0b449232b","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:35.821Z","caseId":"c4b0b449232b","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.825Z","event":"case finished","caseId":"c4b0b449232b","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:32:35.828Z","caseId":"c3b527d72e00","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:32:35.875Z","caseId":"c3b527d72e00","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.876Z","caseId":"c3b527d72e00","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:32:35.876Z","caseId":"c3b527d72e00","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:35.876Z","caseId":"c3b527d72e00","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:32:37.744Z","caseId":"c3b527d72e00","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:37.744Z","caseId":"c3b527d72e00","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:32:41.934Z","caseId":"c3b527d72e00","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:41.935Z","caseId":"c3b527d72e00","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:32:47.309Z","caseId":"c3b527d72e00","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.310Z","caseId":"c3b527d72e00","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:32:47.311Z","caseId":"c3b527d72e00","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.311Z","caseId":"c3b527d72e00","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:32:47.312Z","caseId":"c3b527d72e00","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.313Z","caseId":"c3b527d72e00","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:32:47.313Z","caseId":"c3b527d72e00","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.314Z","caseId":"c3b527d72e00","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:32:47.314Z","caseId":"c3b527d72e00","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.315Z","caseId":"c3b527d72e00","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:32:47.315Z","caseId":"c3b527d72e00","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.316Z","caseId":"c3b527d72e00","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:47.316Z","caseId":"c3b527d72e00","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.317Z","caseId":"c3b527d72e00","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:47.317Z","caseId":"c3b527d72e00","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.321Z","event":"case finished","caseId":"c3b527d72e00","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:32:47.325Z","caseId":"a873431549c2","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:32:47.365Z","caseId":"a873431549c2","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.365Z","caseId":"a873431549c2","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:32:47.366Z","caseId":"a873431549c2","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:47.366Z","caseId":"a873431549c2","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:32:49.275Z","caseId":"a873431549c2","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:49.276Z","caseId":"a873431549c2","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:32:51.432Z","caseId":"a873431549c2","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:51.432Z","caseId":"a873431549c2","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:32:54.192Z","caseId":"a873431549c2","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.192Z","caseId":"a873431549c2","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:32:54.193Z","caseId":"a873431549c2","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.193Z","caseId":"a873431549c2","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:32:54.193Z","caseId":"a873431549c2","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.194Z","caseId":"a873431549c2","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:32:54.194Z","caseId":"a873431549c2","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.196Z","caseId":"a873431549c2","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:32:54.196Z","caseId":"a873431549c2","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.196Z","caseId":"a873431549c2","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:32:54.196Z","caseId":"a873431549c2","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.197Z","caseId":"a873431549c2","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:32:54.197Z","caseId":"a873431549c2","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.198Z","caseId":"a873431549c2","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:32:54.198Z","caseId":"a873431549c2","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:32:54.200Z","event":"case finished","caseId":"a873431549c2","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:33:04.481Z","event":"invalid suggestion","team":"team-3","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:33:04.481Z","event":"invalid suggestion","team":"team-3","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:33:04.482Z","event":"invalid suggestion","team":"team-3","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:33:04.482Z","event":"invalid suggestion","team":"team-3","why":"missing required field: rateBasis.date"}
+{"at":"2026-12-23T07:33:04.482Z","event":"invalid suggestion","team":"team-3","why":"grossAnnualIncome must be a number between -1e9 and 1e9"}
+{"at":"2026-12-23T07:33:04.482Z","event":"scout","team":"team-3","targetId":"calculateEmployerNationalInsurance:dated","angle":"money","suggestions":0}
+{"at":"2026-12-23T07:33:04.483Z","event":"next square","team":"team-3","from":{"targetId":"calculateEmployerNationalInsurance:dated","angle":"money"},"to":{"targetId":"calculateStudentLoanRepayments","angle":"money"}}
+{"at":"2026-12-23T07:33:04.485Z","caseId":"4d63234f3288","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T07:33:04.532Z","caseId":"4d63234f3288","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:04.533Z","caseId":"4d63234f3288","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T07:33:04.534Z","caseId":"4d63234f3288","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:04.534Z","caseId":"4d63234f3288","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T07:33:08.048Z","caseId":"4d63234f3288","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:08.049Z","caseId":"4d63234f3288","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T07:33:12.594Z","caseId":"4d63234f3288","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:12.595Z","caseId":"4d63234f3288","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T07:33:18.870Z","caseId":"4d63234f3288","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.871Z","caseId":"4d63234f3288","event":"step-start","step":"compare"}
+{"at":"2026-12-23T07:33:18.871Z","caseId":"4d63234f3288","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.872Z","caseId":"4d63234f3288","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T07:33:18.872Z","caseId":"4d63234f3288","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.873Z","caseId":"4d63234f3288","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T07:33:18.874Z","caseId":"4d63234f3288","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.874Z","caseId":"4d63234f3288","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T07:33:18.875Z","caseId":"4d63234f3288","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.876Z","caseId":"4d63234f3288","event":"step-start","step":"gate"}
+{"at":"2026-12-23T07:33:18.876Z","caseId":"4d63234f3288","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.878Z","caseId":"4d63234f3288","event":"step-start","step":"merge"}
+{"at":"2026-12-23T07:33:18.878Z","caseId":"4d63234f3288","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.879Z","caseId":"4d63234f3288","event":"step-start","step":"record"}
+{"at":"2026-12-23T07:33:18.879Z","caseId":"4d63234f3288","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T07:33:18.882Z","event":"case finished","caseId":"4d63234f3288","status":"gap","reason":"the written rules do not settle the value"}
+{"at":"2026-12-23T07:33:21.258Z","event":"survey","file":"src/personalAllowance.ts","bug":"line 22: taperPersonalAllowance({ defaultPersonal -> 0","outcome":"caught"}
+{"at":"2026-12-23T07:33:22.031Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: < -> <=","outcome":"caught"}
+{"at":"2026-12-23T07:33:22.846Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: 1 -> 2","outcome":"caught"}
+{"at":"2026-12-23T07:33:23.629Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: > -> >=","outcome":"caught"}
+{"at":"2026-12-23T07:33:24.408Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: 12 -> 13","outcome":"caught"}
+{"at":"2026-12-23T07:33:25.218Z","event":"survey","file":"src/incomeTax.ts","bug":"line 497: calculateScottishCumulativePayeTaxes({ t -> 0","outcome":"caught"}
+{"at":"2026-12-23T07:33:26.025Z","event":"survey","file":"src/incomeTax.ts","bug":"line 31: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:26.888Z","event":"survey","file":"src/incomeTax.ts","bug":"line 32: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:27.766Z","event":"survey","file":"src/incomeTax.ts","bug":"line 35: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:28.557Z","event":"survey","file":"src/incomeTax.ts","bug":"line 36: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:29.397Z","event":"survey","file":"src/incomeTax.ts","bug":"line 37: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:30.189Z","event":"survey","file":"src/incomeTax.ts","bug":"line 39: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:30.978Z","event":"survey","file":"src/incomeTax.ts","bug":"line 39: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T07:33:31.770Z","event":"survey","file":"src/incomeTax.ts","bug":"line 41: < -> <=","outcome":"missed"}
+{"at":"2026-12-23T07:33:32.645Z","event":"survey","file":"src/incomeTax.ts","bug":"line 47: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:33.442Z","event":"survey","file":"src/incomeTax.ts","bug":"line 49: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:34.278Z","event":"survey","file":"src/incomeTax.ts","bug":"line 50: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:35.082Z","event":"survey","file":"src/incomeTax.ts","bug":"line 51: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:35.879Z","event":"survey","file":"src/incomeTax.ts","bug":"line 53: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:36.685Z","event":"survey","file":"src/incomeTax.ts","bug":"line 53: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:37.500Z","event":"survey","file":"src/incomeTax.ts","bug":"line 57: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:38.321Z","event":"survey","file":"src/incomeTax.ts","bug":"line 58: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:39.144Z","event":"survey","file":"src/incomeTax.ts","bug":"line 63: { total: basicRateTax + higherRateTax +  -> 0","outcome":"caught"}
+{"at":"2026-12-23T07:33:39.952Z","event":"survey","file":"src/incomeTax.ts","bug":"line 64: + -> -","outcome":"caught"}
+{"at":"2026-12-23T07:33:40.722Z","event":"survey","file":"src/incomeTax.ts","bug":"line 64: + -> -","outcome":"missed"}
+{"at":"2026-12-23T07:33:41.473Z","event":"survey","file":"src/incomeTax.ts","bug":"line 104: 12 -> 13","outcome":"missed"}
+{"at":"2026-12-23T07:33:42.273Z","event":"survey","file":"src/incomeTax.ts","bug":"line 116: > -> >=","outcome":"caught"}
+{"at":"2026-12-23T07:33:43.080Z","event":"survey","file":"src/incomeTax.ts","bug":"line 122: 12 -> 13","outcome":"caught"}
+{"at":"2026-12-23T07:33:43.902Z","event":"survey","file":"src/incomeTax.ts","bug":"line 126: max -> min","outcome":"caught"}
+{"at":"2026-12-23T07:33:44.731Z","event":"survey","file":"src/incomeTax.ts","bug":"line 127: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T07:33:45.516Z","event":"survey","file":"src/incomeTax.ts","bug":"line 128: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:46.347Z","event":"survey","file":"src/incomeTax.ts","bug":"line 131: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:47.151Z","event":"survey","file":"src/incomeTax.ts","bug":"line 134: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T07:33:47.958Z","event":"survey","file":"src/incomeTax.ts","bug":"line 135: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:48.764Z","event":"survey","file":"src/incomeTax.ts","bug":"line 136: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:49.565Z","event":"survey","file":"src/incomeTax.ts","bug":"line 138: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:50.349Z","event":"survey","file":"src/incomeTax.ts","bug":"line 138: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T07:33:51.113Z","event":"survey","file":"src/incomeTax.ts","bug":"line 140: < -> <=","outcome":"missed"}
+{"at":"2026-12-23T07:33:51.892Z","event":"survey","file":"src/incomeTax.ts","bug":"line 146: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:52.680Z","event":"survey","file":"src/incomeTax.ts","bug":"line 148: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T07:33:53.461Z","event":"survey","file":"src/incomeTax.ts","bug":"line 149: - -> +","outcome":"missed"}
+{"at":"2026-12-23T07:33:54.375Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 496: max -> min","outcome":"caught"}
+{"at":"2026-12-23T07:33:55.135Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 497: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:55.982Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 498: min -> max","outcome":"caught"}
+{"at":"2026-12-23T07:33:56.903Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 498: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:33:57.757Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: max -> min","outcome":"caught"}
+{"at":"2026-12-23T07:33:58.577Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T07:33:59.418Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: - -> +","outcome":"caught"}
+{"at":"2026-12-23T07:34:00.289Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 502: ( (middleSection * middleRate + upperSec -> 0","outcome":"caught"}
+{"at":"2026-12-23T07:34:01.140Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 503: + -> -","outcome":"caught"}
+{"at":"2026-12-23T07:34:01.966Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 238: ({ monthly: { primaryThreshold: 1_048, u -> 0","outcome":"caught"}
+{"at":"2026-12-23T07:34:02.795Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 240: 1_048 -> 1049","outcome":"caught"}
+{"at":"2026-12-23T07:34:03.587Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 241: 4_189 -> 4190","outcome":"caught"}
+{"at":"2026-12-23T07:34:03.595Z","event":"finished"}
+{"at":"2026-12-23T07:34:03.605Z","event":"watchdog: child ended","code":0,"signal":null}

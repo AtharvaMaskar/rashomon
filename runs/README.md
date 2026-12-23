@@ -15,6 +15,9 @@ node src/basin-run.ts --test <1|2> --run <name>     # writes the test's folder h
 
 ## Records
 
+- `rehearsal-1/`: the first 30-minute rehearsal, 2026-12-23, with three deliberate kills, on older code than the long run. `log.jsonl` is the timestamped log, `spend.jsonl` what each paid call cost, `report.md` the crew's own report. That version did not count what its 7 scout calls cost, so the spending shown is slightly low.
+- `witness-comparison/`: test 3, witnesses answering alone against witnesses who read each other (see [the write-up](../docs/witness-comparison.md)).
+
 
 - `basin-comparison/`: test 1, the ordinary swarm against our first design (see [the write-up](../docs/swarm-comparison.md)).
   - `suggestions.jsonl`: the raw log, one JSON line per suggested input, and one line closing each model call.
