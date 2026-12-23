@@ -744,8 +744,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch (error) {
     console.error(`the night failed (${error instanceof Error ? error.name : "error"}); see the run's log`);
     const reason = redacted(error instanceof Error ? error.message : String(error), [anthropicKey, sonarToken, githubToken]);
-    // a document's name and why it cannot be read are safe to show
-    if (error instanceof Error && error.name === "DocumentError") console.error(reason);
     log(config.logFile, { event: "night failed", reason });
     process.exit(1);
   }

@@ -143,12 +143,10 @@ function cut(excerpt: Excerpt, wanted: number[]): Excerpt[] {
 
   const removed = new Set([...gone].flatMap((b) => Array.from({ length: b.to - b.from + 1 }, (_v, i) => b.from + i)));
   const kept: Excerpt[] = [];
-  for (let start = 0; start < lines.length; start++) {
-    if (removed.has(start)) continue;
-    let end = start;
-    while (end + 1 < lines.length && !removed.has(end + 1)) end++;
-    let [a, b] = [start, end];
-    start = end;
+  // each run of lines between two removed ones
+  const cuts = [-1, ...[...removed].sort((x, y) => x - y), lines.length];
+  for (const [i, end] of cuts.slice(1).entries()) {
+    let [a, b] = [cuts[i]! + 1, end - 1];
     // no empty fence: leave out a closing line at the start and an opening line at the end
     while (a <= b && (lines[a]!.trim() === "" || (before[a] !== null && after[a] === null))) a++;
     while (b >= a && (lines[b]!.trim() === "" || (before[b] === null && after[b] !== null))) b--;
