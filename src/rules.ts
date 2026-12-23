@@ -4,7 +4,7 @@ import type { Excerpt, Json, RunResult } from "./types.ts";
 type Heading = { level: number; title: string; start: number };
 
 // ponytail: only "#" headings; underlined (setext) headings are read as body text.
-function headings(markdown: string): Heading[] {
+export function headings(markdown: string): Heading[] {
   const found: Heading[] = [];
   let fence = "";
   let start = 0;
