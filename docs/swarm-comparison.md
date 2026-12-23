@@ -29,3 +29,25 @@ The main measure was a tie. On the other three, the ordinary swarm did better. O
 **What we will do with the result:** publish it whichever way it goes. The night run will use the guided design unless the ordinary swarm reaches at least 10% more regions.
 
 Three runs are a demonstration, not statistical proof.
+
+## Test 2: the result
+
+Raw data: [`runs/swarm-comparison-2`](../runs/swarm-comparison-2).
+
+| Average of 3 runs | Ordinary | Ours, second design |
+|---|---|---|
+| Different regions reached | **90.33** | 83.67 |
+| Suggestions that were repeats | **1.8%** | 2.7% |
+| Functions visited, out of 15 | 13 | **15** |
+| Share of suggestions in one function | 15% | **10%** |
+| Squares touched, out of 60 | 20 | 20 (built into the design) |
+
+**By the rule we set beforehand, our second design did not win.** It needed fewer repeats and at least as many regions, and had neither. It did visit every function in every run, which the ordinary swarm never did.
+
+## What we learned
+
+- **Our first design got stuck, and the second did not.** Repeats fell from 11.7% to 2.7%, and functions visited rose from 3 to 15. The two designs ran in separate tests, so this is an indication.
+- **Sharing did not trap these agents.** Our ordinary swarm shared inputs, not opinions, and was given a list of every function and angle. That may be why. We did not test a swarm without that list, so we cannot say sharing is safe in general.
+- **Waiting for repeats is a poor way to notice a stuck agent.** Small variations look new. Counting how much of the whole map is untouched caught what counting repeats missed.
+
+The night run uses the second design, following the rule set before the test: the ordinary swarm reached 8% more regions, under the 10% that would have changed our choice. For checking a whole library, we also value that it visits every function.
