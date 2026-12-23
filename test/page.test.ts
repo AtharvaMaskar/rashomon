@@ -12,8 +12,11 @@ async function serve(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "page-"));
   const state = join(dir, "state");
   const comparison = join(dir, "comparison");
+  const extra = { logFile: join(dir, "log.jsonl"), witness: join(dir, "witness") };
+  const second = join(dir, "second");
+  const fourth = join(dir, "fourth");
   mkdirSync(state);
-  const server = createPage(state, [comparison]);
+  const server = createPage(state, [comparison, second, fourth], extra);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
     server.close();
@@ -32,14 +35,15 @@ async function serve(t: TestContext) {
         .on("error", reject)
         .end();
     });
-  return { state, comparison, port, get };
+  return { state, comparison, fourth, ...extra, port, get };
 }
 
 test("/data gives null for every missing file", async (t) => {
   const { get } = await serve(t);
   const data = JSON.parse((await get("/data")).body);
-  for (const part of ["progress", "report"]) assert.equal(data[part], null, part);
-  assert.deepEqual(data.tests, [{ summary: null, suggestions: null }]);
+  for (const part of ["progress", "report", "witness", "restarts", "events"]) assert.equal(data[part], null, part);
+  // Test 4 is not listed without its summary
+  assert.deepEqual(data.tests, [1, 2].map((n) => ({ n, summary: null, suggestions: null })));
   assert.deepEqual(data.cases, []);
   assert.equal(data.functions.length, 15);
   assert.equal(data.angles.length, 4);
@@ -62,7 +66,22 @@ test("/data is read fresh and a half-written file gives null", async (t) => {
     { id: "aaa", record: { status: "gap" }, source: { source: "swarm", team: "team-2" } },
     { id: "bbb", record: null, source: null },
   ]);
-  assert.deepEqual(data.tests, [{ summary: null, suggestions: [{ swarm: "apart", run: 1, call: 1 }] }]);
+  assert.deepEqual(data.tests[0], { n: 1, summary: null, suggestions: [{ swarm: "apart", run: 1, call: 1 }] });
+});
+
+test("/data counts restarts in the log and reads tests 3 and 4 once they have a summary", async (t) => {
+  const { logFile, witness, fourth, get } = await serve(t);
+  const events = ["restarted", "started", "restarted", "watchdog: child ended", "restarted"];
+  writeFileSync(logFile, `${events.map((event) => JSON.stringify({ event })).join("\n")}\n{"eve`);
+  for (const folder of [witness, fourth]) {
+    mkdirSync(folder);
+    writeFileSync(join(folder, "summary.json"), '{"a":1}');
+  }
+  const data = JSON.parse((await get("/data")).body);
+  assert.equal(data.restarts, 2); // the one before the latest start belongs to an earlier night
+  assert.equal(data.events.length, 5);
+  assert.deepEqual(data.witness, { a: 1 });
+  assert.deepEqual(data.tests.map((x: { n: number }) => x.n), [1, 2, 4]);
 });
 
 test("the page allows only its own inline style and script", async (t) => {
@@ -171,9 +190,58 @@ test("the night view reads what the night writes", async () => {
   };
   const byId = await render({ functions: ["a"], angles: ["money"], tests: [], progress, cases: [], report: null });
   const view = byId("tonight").text;
-  for (const said of ["1 h 0 min", "$1.50 of $10.00", "Checked: 2", "Team team-1: a, money", "next square, team team-1, to a time"]) {
-    assert.ok(view.includes(said), said);
+  for (const said of ["2 cases checked.", "Finished after 1 h 0 min", "$1.50 of $10.00", "Restarts Not recorded", "Nothing waits for you yet.", "Team 1 a, money", "The night is over"]) {
+    assert.ok(view.includes(said), `${said} in ${view}`);
   }
+  assert.doesNotMatch(view, /merged|possible bugs? wait|next square/);
+});
+
+test("Tonight puts what waits first: the headline, both figures and only a GitHub link", async () => {
+  const waits = (id: string, status: string, prUrl: string, answers: number[]) => ({
+    id,
+    record: {
+      status, outcome: status === "question" ? "split" : "differs", prUrl,
+      case: { fn: "calculateClass2NationalInsurance", input: { taxableAnnualIncome: 12570 }, field: "total" },
+      real: { status: "value", value: { total: 0 } },
+      answers: answers.map((value) => ({ status: "answer", value })),
+    },
+    source: { source: "swarm", team: "team-2", why: "<b>at the limit</b>" },
+  });
+  const progress = { counts: { merged: 1, "needs-approval": 2, question: 1 }, teams: { "team-2": { targetId: "a", angle: "money" } } };
+  const cases = [
+    waits("one", "needs-approval", "https://github.com/o/r/pull/1", [2474.33, 2474.33, 2474.33]),
+    waits("two", "needs-approval", "javascript:alert(1)", [5, 5, 5]),
+    waits("ask", "question", "", [1, 2, 1]),
+  ];
+  const events = [
+    { event: "step-start", caseId: "x", step: "witness_1" },
+    { event: "step-start", caseId: "x", step: "witness_2" },
+    { event: "step-end", caseId: "x", step: "witness_2", ok: true },
+  ];
+  const byId = await render({ functions: [], angles: [], tests: [], progress, cases, report: null, restarts: 3, events });
+  const view = byId("tonight").text;
+  for (const said of [
+    "4 cases checked. 1 test merged. 2 possible bugs wait for you. 1 question waits for you.",
+    "Restarts 3", "Class 2NI".replace("2NI", "2 NI"), "taxable annual income 12570", "Code says 0", "Witnesses say 2,474.33", "1 or 2",
+    "Found by team 2 : <b>at the limit</b>", "Cases found 3", "Possible bugs 2", "Three witnesses are answering",
+  ]) {
+    assert.ok(view.includes(said), `${said} in ${view}`);
+  }
+  assert.equal(byId("tonight").find("pr-one")?.attrs.href, "https://github.com/o/r/pull/1");
+  assert.equal(byId("tonight").find("pr-two"), undefined);
+});
+
+test("Swarm tests adds the plain design's one column and words test 3 from its numbers", async () => {
+  const fourth = { n: 4, summary: { swarms: { plain: mean(80, 0.2, 9), guided: mean(90, 0.02, 15) } }, suggestions: [{ ...call("plain", "a"), angle: undefined }, { swarm: "plain", run: 1, call: 1, status: "ok" }] };
+  const round = (count: number) => ({ allSameWrong: { count, of: 10 } });
+  const witness = { groups: { A: { rounds: { sealed: round(1), shared: round(3) } } }, notRun: { A: 1 } };
+  const byId = await render({ functions: ["a"], angles: ["money"], tests: [fourth], witness, progress: null, cases: [], report: null });
+  const view = byId("swarms").text;
+  assert.match(view, /Test 3/);
+  assert.match(view, /10\.0% \(1 of 10\) sealed and 30\.0% \(3 of 10\) shared, so higher when shared, which supports keeping them apart/);
+  assert.match(view, /incomplete/);
+  assert.match(view, /Plain swarm: message board +Function +Regions +a +1/);
+  assert.match(view, /found more regions than the plain swarm/);
 });
 
 test("the page puts the swarm beside the boundary rules and links a case to its team", async () => {
@@ -184,7 +252,7 @@ test("the page puts the swarm beside the boundary rules and links a case to its 
   const cases = [{ id: "aaa", record: { status: "gap" }, source: { source: "swarm", team: "team-3", why: "a reason" } }];
   const byId = await render({ functions: [], angles: [], tests: [], progress, cases, report: null });
   const tonight = byId("tonight").text;
-  for (const said of ["Team team-1: a", "Team team-4: a", "Swarm Boundary rules", "cases 7 3"]) {
+  for (const said of ["Team 1 a", "Team 4 a", "Swarm Boundary rules", "cases 7 3"]) {
     assert.ok(tonight.includes(said), `${said} in ${tonight}`);
   }
   assert.ok(byId("tonight").find("side-team-3"));
