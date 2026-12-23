@@ -50,6 +50,26 @@ test("the prompt has no shared section unless given", () => {
   assert.ok(buildScoutPrompt({ ...args, shared: "from others" }).includes("## shared\nfrom others"));
 });
 
+test("next is passed on only with shared and only when it is on the known list", async () => {
+  const good = { targetId: target.id, angle: "order" };
+  const run = async (next: object | undefined, shared?: string) => {
+    const provider = scriptedModel({ id: "scripted", turns: [JSON.stringify({ suggestions: [], next })] });
+    const suggest = createScout({ providers: [provider], model: "scripted" });
+    const got: object[] = [];
+    await suggest({ ...args, shared, onNext: (n) => got.push(n) });
+    return got;
+  };
+  assert.deepEqual(await run(good, "others"), [good]);
+  assert.deepEqual(await run(undefined, "others"), []);
+  assert.deepEqual(await run({ ...good, targetId: "nope" }, "others"), []);
+  assert.deepEqual(await run({ ...good, angle: "nope" }, "others"), []);
+  // Without shared, next is not part of the asked output.
+  await run(good).then(
+    (got) => assert.deepEqual(got, []),
+    () => {},
+  );
+});
+
 test("suggest returns valid inputs and reports invalid ones separately", async () => {
   const suggestions = [
     { input: target.base, reason: "good" },
