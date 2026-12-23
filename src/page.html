@@ -50,6 +50,18 @@ ul.plain > li { border-bottom: 1px solid var(--rule); padding: 6px 0; }
 .case[aria-expanded=true] { color: var(--amber); }
 .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
 .answers > div { border-top: 2px solid var(--rule); }
+.headline { font-size: clamp(24px, 4.5vw, 40px); }
+.status { display: flex; flex-wrap: wrap; gap: 8px 40px; }
+.status dt { font-size: 14px; }
+.status dd { font-size: 22px; font-weight: 600; }
+.waiting { border: 1px solid var(--rule); border-left: 4px solid var(--amber); padding: 0 16px 12px; margin: 12px 0; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sides p { margin: 0; }
+.figure { font-size: clamp(26px, 8vw, 48px); font-weight: 700; line-height: 1.2; color: var(--amber); }
+.figure.long { font-size: 16px; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.teams > li { border: 1px solid var(--rule); padding: 0 12px; }
+.now { font-size: 22px; margin: 8px 0; }
 blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--amber); }
 pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
 </style>
@@ -58,23 +70,23 @@ pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
 <header>
   <p class="brand">Rashomon night log <span id="stale" role="status"></span></p>
   <div role="tablist" aria-label="Views">
-    <button role="tab" id="tab-swarms" aria-controls="swarms">Swarms</button>
     <button role="tab" id="tab-tonight" aria-controls="tonight">Tonight</button>
     <button role="tab" id="tab-cases" aria-controls="cases">Cases</button>
     <button role="tab" id="tab-report" aria-controls="report">Report</button>
+    <button role="tab" id="tab-swarms" aria-controls="swarms">Swarm tests</button>
   </div>
 </header>
 <main>
-  <section id="swarms" role="tabpanel" aria-labelledby="tab-swarms"></section>
-  <section id="tonight" role="tabpanel" aria-labelledby="tab-tonight" hidden></section>
+  <section id="tonight" role="tabpanel" aria-labelledby="tab-tonight"></section>
   <section id="cases" role="tabpanel" aria-labelledby="tab-cases" hidden></section>
   <section id="report" role="tabpanel" aria-labelledby="tab-report" hidden></section>
+  <section id="swarms" role="tabpanel" aria-labelledby="tab-swarms" hidden></section>
 </main>
 <script nonce="__NONCE__">
 "use strict";
-const VIEWS = ["swarms", "tonight", "cases", "report"];
-const DESIGNS = ["together", "apart", "guided"]; // ordinary first, our latest design last
-const SUBJECTS = { together: "the ordinary swarm", apart: "Rashomon working apart", guided: "Rashomon's second design" };
+const VIEWS = ["tonight", "cases", "report", "swarms"];
+const DESIGNS = ["together", "plain", "apart", "guided"]; // ordinary first, our latest design last
+const SUBJECTS = { together: "the ordinary swarm", plain: "the plain swarm", apart: "Rashomon working apart", guided: "Rashomon's second design" };
 const STATUSES = ["merged", "needs-approval", "question", "gap", "failed", "checked"];
 const STATUS_WORDS = { merged: "Merged", "needs-approval": "Needs approval", question: "Question", gap: "Rule gap", failed: "Failed", checked: "Checked" };
 const byId = (id) => document.getElementById(id);
@@ -111,7 +123,7 @@ function fill(id, ...children) {
   const focused = view.contains(document.activeElement) ? document.activeElement.id : "";
   const scrolls = [...view.querySelectorAll(".wide")].map((n) => n.scrollLeft);
   const y = scrollY;
-  view.replaceChildren(...children.flat().filter(Boolean));
+  view.replaceChildren(...children.flat(Infinity).filter(Boolean));
   view.querySelectorAll(".wide").forEach((n, i) => (n.scrollLeft = scrolls[i] || 0));
   if (focused && byId(focused)) byId(focused).focus({ preventScroll: true });
   if (!view.hidden) scrollTo(scrollX, y);
@@ -125,21 +137,21 @@ const table = (head, rows, cls) =>
 const row = (cells) => el("tr", null, cells.map((c) => el("td", null, c)));
 const facts = (pairs) => el("dl", null, pairs.map(([k, v]) => [el("dt", null, k), el("dd", null, v)]));
 
-const shortName = (id) => str(id).replace(/^calculate/, "").replace("NationalInsurance", "NI").replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(":", ", ");
+const shortName = (id) => str(id).replace(/^calculate/, "").replace("NationalInsurance", "NI").replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/(\d)(NI)/g, "$1 $2").replace(":", ", ");
 const level = (n) => (n <= 0 ? 0 : n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : n <= 11 ? 5 : 6);
 
 /** Functions as rows, angles as columns; `count` maps "function|angle" to regions found there. */
-function regionMap(count, marks) {
-  const angles = list(data.angles);
+function regionMap(count, marks, angles = list(data.angles)) {
+  // an angle of "" is the one column of a design that has no angles
   return table(
-    ["Function", ...angles],
+    ["Function", ...angles.map((a) => a || "Regions")],
     list(data.functions).map((fn) =>
       el("tr", null,
         el("th", { scope: "row", title: fn }, shortName(fn)),
         angles.map((angle) => {
           const n = count.get(`${fn}|${angle}`) || 0;
           const here = (marks && marks.get(`${fn}|${angle}`)) || [];
-          return el("td", { class: `l${level(n)}`, "aria-label": `${fn}, ${angle}: ${n} regions${here.length ? `, team ${here.join(", ")}` : ""}` },
+          return el("td", { class: `l${level(n)}`, "aria-label": `${fn}${angle ? `, ${angle}` : ""}: ${n} regions${here.length ? `, team ${here.join(", ")}` : ""}` },
             String(n), here.length ? el("span", { class: "mark" }, here.join(" ")) : null);
         }))),
     "map",
@@ -157,6 +169,7 @@ function designs() {
   const second = names.has("guided");
   const titles = {
     together: second ? "Ordinary swarm" : "Ordinary swarm: sharing ideas",
+    plain: "Plain swarm: message board",
     apart: "Rashomon: working apart",
     guided: "Rashomon, second design",
   };
@@ -188,7 +201,7 @@ function swarmCounts(lines, swarm, upTo) {
   const count = new Map();
   for (const l of mine) {
     if (l.status || l.isNew !== true || l.call > upTo || !finished.has(l.call)) continue;
-    const key = `${l.targetId}|${l.angle}`;
+    const key = `${l.targetId}|${swarm === "plain" ? "" : l.angle}`;
     count.set(key, (count.get(key) || 0) + 1);
   }
   return count;
@@ -270,7 +283,7 @@ function drawSwarms() {
   chooser.value = String(run);
   const tests = list(data.tests);
   const which = el("select", { id: "test", onchange: (e) => { stop(); test = Number(e.target.value); frame = null; drawSwarms(); } },
-    tests.map((_, i) => el("option", { value: i }, `Test ${i + 1}`)));
+    tests.map((t, i) => el("option", { value: i }, `Test ${num(obj(t).n) ?? i + 1}`)));
   which.value = String(test);
   fill("swarms",
     el("h1", null, headline()),
@@ -281,21 +294,68 @@ function drawSwarms() {
         reduced.matches ? "Next call" : timer ? "Pause" : "Play"),
       el("span", null, last ? `Call ${shown} of ${last}` : "No calls recorded for this run")),
     el("div", { class: "maps" }, designs().map(([swarm, title]) =>
-      el("div", null, el("h2", null, title), regionMap(swarmCounts(lines, swarm, shown))))),
+      el("div", null, el("h2", null, title), regionMap(swarmCounts(lines, swarm, shown), null, swarm === "plain" ? [""] : undefined)))),
     results(),
     el("p", null, "Three runs are a demonstration, not proof.",
       designs().some(([name]) => name === "apart") ? " Our swarm also uses the region count to notice repeats, so read the other measures too." : null),
+    witnessTest(),
   );
+}
+
+// summary.json does not name the groups; these are the names in src/witness-run.ts
+const GROUPS = { A: "three Haiku 5.5", B: "Opus 5.6, Sonnet 5.6, Fable 5.2" };
+
+/** Test 3: did witnesses that saw each other's answers go wrong together more often? */
+function witnessTest() {
+  const summary = obj(data.witness);
+  const groups = obj(summary.groups);
+  const said = [];
+  const rows = [];
+  let incomplete = false;
+  for (const [name, models] of Object.entries(GROUPS)) {
+    const group = obj(groups[name]);
+    const part = (round, measure) => {
+      const s = obj(obj(obj(group.rounds)[round])[measure]);
+      const [count, of] = [num(s.count), num(s.of)];
+      if (count === null || of === null) return null;
+      return { ratio: of ? count / of : 0, text: of ? `${percent(count / of)} (${count} of ${of})` : "none (0 of 0)" };
+    };
+    const [sealed, shared] = [part("sealed", "allSameWrong"), part("shared", "allSameWrong")];
+    if (!sealed || !shared) continue;
+    const verdict = group.couldNotTell
+      ? `the test could not tell (only ${str(group.sealedWrong)} sealed answers were wrong)`
+      : shared.ratio > sealed.ratio
+        ? "higher when shared, which supports keeping them apart"
+        : `${shared.ratio === sealed.ratio ? "equal" : "lower"} when shared, which does not support keeping them apart`;
+    said.push(`in group ${name} (${models}) ${sealed.text} sealed and ${shared.text} shared, so ${verdict}`);
+    rows.push(row([name, "All three give the same wrong answer", sealed.text, shared.text]));
+    const [a, b] = [part("sealed", "correct"), part("shared", "correct")];
+    if (a && b) rows.push(row([name, "Single answers that are correct", a.text, b.text]));
+    incomplete ||= list(group.unfinished).length > 0 || num(obj(summary.notRun)[name]) > 0;
+  }
+  if (!said.length) return null;
+  return [
+    el("h2", null, "Test 3: should the witnesses see each other's answers?"),
+    el("p", null, `The share of cases where all three witnesses gave the same wrong answer was, ${said.join("; and ")}.`,
+      incomplete ? " This run is incomplete: some cases were not finished." : null),
+    table(["Group", "Measure", "Sealed", "Shared"], rows),
+  ];
 }
 
 /* Tonight */
 
+const span = (ms) => {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+
+/** Time left, or how long the finished night took. */
 function duration() {
   const p = obj(data.progress);
-  const start = num(p.startedAt);
-  if (start === null) return "Not started";
-  const seconds = Math.max(0, Math.floor(((num(p.finishedAt) ?? Date.now()) - start) / 1000));
-  return `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min`;
+  const [start, end, finished] = [num(p.startedAt), num(p.endsAt), num(p.finishedAt)];
+  if (finished !== null) return start === null ? "Finished" : `Finished after ${span(finished - start)}`;
+  if (end !== null) return end > Date.now() ? `${span(end - Date.now())} left` : "Time is up";
+  return start === null ? "Not started" : `Running for ${span(Date.now() - start)}`;
 }
 /** A time in milliseconds, or a log line's ISO text. */
 const clock = (at) => (Number.isNaN(new Date(at).getTime()) ? str(at) : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
@@ -308,20 +368,105 @@ function money() {
   return limit === null ? `$${spent.toFixed(2)}, limit not recorded` : `$${spent.toFixed(2)} of $${limit.toFixed(2)}`;
 }
 
-function eventText(event) {
-  const e = obj(event);
-  const words = (v) => str(v).replace(/[-_]/g, " ");
-  const what = {
-    "step-start": `Started ${words(e.step)}`,
-    "step-end": e.ok === false ? `${words(e.step)} failed` : `Finished ${words(e.step)}`,
-    "write-attempt-failed": `Test writing attempt ${str(e.attempt)} failed`,
-    resume: "Resumed after a stop",
-  }[e.event] || words(e.event ?? "event");
-  const to = e.to && `${str(obj(e.to).targetId)} ${str(obj(e.to).angle)}`;
-  const rest = [["case", e.caseId], ["team", e.team], ["function", e.targetId], ["angle", e.angle], ["to", to], ["reason", e.reason]]
-    .filter(([, v]) => v !== undefined).map(([k, v]) => `${k} ${str(v)}`);
-  return [what, ...rest].join(", ");
+const STEP_WORDS = {
+  run_target: "Running the library on an input",
+  excerpts: "Collecting the written rules",
+  witness_1: "Three witnesses are answering",
+  witness_2: "Three witnesses are answering",
+  witness_3: "Three witnesses are answering",
+  compare: "Comparing the answers with the code",
+  write_test: "Writing a test",
+  prove_test: "Proving that the test catches a bug",
+  open_pr: "Opening a pull request",
+  gate: "Waiting for SonarQube",
+  merge: "Merging the pull request",
+  record: "Writing down the result",
+};
+const EVENT_WORDS = {
+  started: "The night has started",
+  restarted: "Restarted after a stop",
+  resume: "Picking up a case where it stopped",
+  "swarm round": "The four teams are looking for new inputs",
+  scout: "The teams have answered",
+  "next square": "The teams are moving to new squares",
+  move: "A team is moving to a new square",
+  repeat: "Skipped an input that was already tried",
+  "case finished": "Finished a case",
+  "write-attempt-failed": "A test did not work, trying again",
+  survey: "Checked whether the tests notice a planted bug",
+  "idle: waiting for budget": "Waiting for budget",
+  "idle ended": "Back to work",
+  "case error": "A case hit an error",
+  error: "Hit an error, carrying on",
+  finished: "The night is over",
+};
+
+/** What the crew does now, and what it did just before, from the log's latest events. */
+function activity(events) {
+  const open = new Map(); // steps started and not yet ended
+  const past = [];
+  for (const event of events.map(obj)) {
+    const key = `${event.caseId}|${event.step}`;
+    let said = null;
+    if (event.event === "step-start" && Object.hasOwn(STEP_WORDS, event.step)) {
+      said = STEP_WORDS[event.step];
+      open.set(key, said);
+    } else if (event.event === "step-end") {
+      open.delete(key);
+      if (event.ok === false) said = "A step failed";
+    } else {
+      if (["started", "restarted", "case finished", "case error", "finished"].includes(event.event)) open.clear();
+      if (Object.hasOwn(EVENT_WORDS, event.event)) said = EVENT_WORDS[event.event];
+    }
+    if (said && said !== past[past.length - 1]?.said) past.push({ said, at: event.at });
+  }
+  const now = [...open.values()].pop() ?? past[past.length - 1]?.said ?? null;
+  return { now, before: past.filter((p) => p.said !== now).slice(-4).reverse() };
 }
+
+const caseSource = (source) => {
+  const { source: from, team, why } = obj(source);
+  if (from === "boundary") return { by: "the boundary rules", why: "" };
+  return from === "swarm" ? { by: str(team).replace("team-", "team "), why: str(why) } : { by: "", why: "" };
+};
+
+const figure = (v) => (typeof v === "number" ? v.toLocaleString("en-GB", { maximumFractionDigits: 2 }) : str(v));
+const big = (text) => el("p", { class: text.length > 14 ? "figure long" : "figure" }, text);
+
+/** The compared value at its dotted path, as src/compare.ts picks it. */
+function codeSays(record) {
+  const real = obj(record.real);
+  if (real.status === "error") return `Error: ${str(real.message)}`;
+  if (real.status !== "value") return real.status === "timeout" ? "Timed out" : "Not recorded";
+  let value = real.value;
+  const field = str(obj(record.case).field);
+  for (const key of field ? field.split(".") : []) value = isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+  return value === undefined ? "Nothing" : figure(value);
+}
+
+function witnessesSay(record) {
+  const said = list(record.answers).map((a) => (obj(a).status === "answer" ? figure(obj(a).value) : "no answer"));
+  return [...new Set(said)].join(" or ") || "Not recorded";
+}
+
+/** One case that waits for a person. */
+function waitingCase({ id, record, source }) {
+  const r = obj(record);
+  const theCase = obj(r.case);
+  const input = isObject(theCase.input) ? Object.entries(theCase.input) : [["input", theCase.input]];
+  const { by, why } = caseSource(source);
+  return el("article", { class: "waiting" },
+    el("h3", null, shortName(theCase.fn) || str(id), theCase.field ? el("span", { class: "note" }, ` (${str(theCase.field)})`) : null),
+    facts(input.map(([k, v]) => [k.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(), str(v)])),
+    el("div", { class: "sides" },
+      el("div", null, el("p", { class: "note" }, "Code says"), big(codeSays(r))),
+      el("div", null, el("p", { class: "note" }, "Witnesses say"), big(witnessesSay(r)))),
+    by ? el("p", null, `Found by ${by}`, why ? `: ${why}` : null) : null,
+    el("p", { class: "note" }, str(r.reason)),
+    el("p", null, "Pull request: ", link(r.prUrl, `pr-${id}`)));
+}
+
+const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function bySource(sides) {
   return table(["", "Swarm", "Boundary rules"], ["cases", "matches", "disagreements", "questions"].map((key) =>
@@ -345,7 +490,7 @@ function foundBy(source) {
 
 function drawTonight() {
   const p = obj(data.progress);
-  if (!data.progress) return fill("tonight", el("h1", null, "Tonight"), el("p", { class: "note" }, "No night has been recorded yet."));
+  if (!data.progress) return fill("tonight", el("h1", { class: "headline" }, "No night has been recorded yet."));
   const counts = obj(p.counts);
   const count = new Map();
   for (const square of list(p.coverage)) {
@@ -358,33 +503,57 @@ function drawTonight() {
     const key = `${obj(team).targetId}|${obj(team).angle}`;
     marks.set(key, [...(marks.get(key) || []), name]);
   }
-  const events = list(p.events);
+  const cases = list(data.cases).map(obj);
+  const of = (c) => obj(c.record);
+  const waiting = cases.filter((c) => of(c).status === "needs-approval" && of(c).outcome === "differs");
+  const questions = cases.filter((c) => of(c).status === "question");
+  const checked = Object.values(counts).reduce((sum, n) => sum + (num(n) ?? 0), 0);
+  const merged = num(counts.merged) ?? 0;
+  const headline = [
+    `${counted(checked, "case", "cases")} checked.`,
+    merged ? `${counted(merged, "test", "tests")} merged.` : null,
+    waiting.length ? `${counted(waiting.length, "possible bug waits", "possible bugs wait")} for you.` : null,
+    questions.length ? `${counted(questions.length, "question waits", "questions wait")} for you.` : null,
+  ].filter(Boolean).join(" ");
+  const teamCard = ([name, team]) => {
+    const mine = cases.filter((c) => obj(c.source).source === "swarm" && obj(c.source).team === name);
+    const outcome = (o) => mine.filter((c) => of(c).outcome === o).length;
+    return el("li", { id: `side-${name}`, tabindex: "-1" },
+      el("h3", null, name.replace("team-", "Team ")),
+      el("p", null, `${shortName(obj(team).targetId)}, ${str(obj(team).angle)}`),
+      facts([["Cases found", mine.length], ["Matches", outcome("match")], ["Possible bugs", outcome("differs")]].map(([k, v]) => [k, String(v)])));
+  };
+  const { now, before } = activity(list(data.events ?? p.events));
   fill("tonight",
-    el("h1", null, "Tonight"),
-    facts([
-      ["Time running", el("span", { id: "running" }, duration())],
-      ["Planned end", num(p.endsAt) === null ? "Not recorded" : clock(p.endsAt)],
-      ["Last update", num(p.updatedAt) === null ? "Not recorded" : clock(p.updatedAt)],
+    el("h1", { class: "headline" }, headline),
+    el("dl", { class: "status" }, [
+      ["Time", el("span", { id: "running" }, duration())],
       ["Money spent", money()],
-      ["Cases", Object.entries(counts).map(([k, v]) => `${STATUS_WORDS[k] || k}: ${str(v)}`).join(", ") || "None counted"],
-    ]),
+      ["Restarts", num(data.restarts) === null ? "Not recorded" : String(data.restarts)],
+    ].map(([k, v]) => el("div", null, el("dt", null, k), el("dd", null, v)))),
+    el("h2", null, "Waiting for you"),
+    waiting.map(waitingCase),
+    questions.length ? [el("h3", null, "Questions"), questions.map(waitingCase)] : null,
+    waiting.length || questions.length ? null : el("p", null, "Nothing waits for you yet."),
+    teams.length ? [el("h2", null, "Teams"), el("ul", { class: "plain teams" }, teams.map(teamCard))] : null,
     el("h2", null, "Map"),
     regionMap(count, marks),
-    teams.length ? [el("h2", null, "Teams"), el("ul", { class: "plain" }, teams.map(([name, team]) =>
-      el("li", { id: `side-${name}`, tabindex: "-1" }, `Team ${name}: ${str(obj(team).targetId)}, ${str(obj(team).angle)}; tries without a new region: ${str(obj(team).dry ?? "-")}`)))] : null,
+    el("h2", null, "What the crew is doing now"),
+    el("p", { class: "now" }, num(p.finishedAt) !== null ? "The night is over" : now ?? "Nothing recorded yet"),
+    before.length
+      ? el("ul", { class: "plain note" }, before.map((e) => el("li", null, `${clock(e.at || "")} ${e.said}`)))
+      : null,
+    num(p.updatedAt) === null ? null : el("p", { class: "note" }, `Last update ${clock(p.updatedAt)}`),
     p.bySource ? [el("h2", null, "Swarm and boundary rules"), bySource(obj(p.bySource))] : null,
-    el("h2", null, "Last events"),
-    events.length
-      ? el("ul", { class: "plain" }, events.slice().reverse().map((e) => el("li", null, `${clock(obj(e).at || "")} ${eventText(e)}`)))
-      : el("p", { class: "note" }, "No events yet."),
   );
 }
 
 /* Cases */
 
-const link = (url) => (typeof url === "string" && url.startsWith("https://github.com/")
-  ? el("a", { href: url, rel: "noreferrer" }, url)
-  : "None");
+const link = (url, id) => {
+  if (typeof url !== "string" || !url) return "None";
+  return url.startsWith("https://github.com/") ? el("a", { href: url, rel: "noreferrer", id }, url) : url;
+};
 const block = (value) => el("pre", null, value === undefined ? "Not recorded" : JSON.stringify(value, null, 2));
 
 function detail(record) {

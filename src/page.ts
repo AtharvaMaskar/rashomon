@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isObject } from "./boundaries.ts";
 import { ANGLES } from "./map.ts";
+import { readLog } from "./night.ts";
 import { loadRun } from "./runs.ts";
 import { HMRC } from "./targets/hmrc.ts";
 
@@ -61,22 +62,37 @@ function cases(state: string) {
   });
 }
 
-/** `comparisons` are the swarm tests' folders, in order: Test 1, Test 2. */
-export function data(state: string, comparisons: string[]) {
+/** The night's log: restarts since it first started, and the latest events. progress.json only changes between cases. */
+function night(logFile: string | undefined) {
+  if (!logFile || !existsSync(logFile)) return { restarts: null, events: null };
+  // ponytail: reads the whole log on every request; fine for one night's log.
+  const all = readLog(logFile);
+  const mine = all.slice(all.findLastIndex((e) => e.event === "started") + 1);
+  return { restarts: mine.filter((e) => e.event === "restarted").length, events: all.slice(-20) };
+}
+
+export type Extra = { logFile?: string; witness?: string };
+
+/** `comparisons` are the swarm tests' folders, in order: Test 1, Test 2, Test 4. Test 3 is the witness comparison. */
+export function data(state: string, comparisons: string[], { logFile, witness }: Extra = {}) {
   return {
+    ...night(logFile),
+    witness: witness ? object(join(witness, "summary.json")) : null,
     functions: HMRC.map((target) => target.id),
     angles: ANGLES,
     progress: object(join(state, "progress.json")),
     cases: cases(join(state, "cases")),
     report: text(join(state, "report.md")),
-    tests: comparisons.map((folder) => ({
-      summary: object(join(folder, "summary.json")),
-      suggestions: suggestions(join(folder, "suggestions.jsonl")),
-    })),
+    tests: comparisons.flatMap((folder, i) => {
+      const n = i < 2 ? i + 1 : i + 2;
+      const summary = object(join(folder, "summary.json"));
+      // Test 4 is listed only once it has a summary
+      return n > 2 && !summary ? [] : [{ n, summary, suggestions: suggestions(join(folder, "suggestions.jsonl")) }];
+    }),
   };
 }
 
-export function createPage(state: string, comparisons: string[]): Server {
+export function createPage(state: string, comparisons: string[], extra: Extra = {}): Server {
   const html = readFileSync(new URL("./page.html", import.meta.url), "utf8");
   const server = createServer((request, response) => {
     const address = server.address();
@@ -101,17 +117,17 @@ export function createPage(state: string, comparisons: string[]): Server {
       });
     }
     if (request.method === "GET" && request.url === "/data") {
-      return send(200, "application/json", JSON.stringify(data(state, comparisons)));
+      return send(200, "application/json", JSON.stringify(data(state, comparisons, extra)));
     }
     send(404, "text/plain", "not found\n");
   });
   return server;
 }
 
-/** The repository's two swarm tests, in order. */
-export const COMPARISONS = ["basin-comparison", "swarm-comparison-2"].map((name) =>
-  fileURLToPath(new URL(`../runs/${name}`, import.meta.url)),
-);
+const folder = (name: string) => fileURLToPath(new URL(`../runs/${name}`, import.meta.url));
+
+/** The repository's first two swarm tests, in order; main adds Test 4. */
+export const COMPARISONS = ["basin-comparison", "swarm-comparison-2"].map(folder);
 
 function main() {
   const { values } = parseArgs({ options: { run: { type: "string" }, port: { type: "string" } } });
@@ -119,9 +135,12 @@ function main() {
   if (!values.run || !Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error("usage: node src/page.ts --run <name> [--port n]");
   }
-  const state = (loadRun(values.run).config as { stateDir?: unknown } | null)?.stateDir;
+  const { stateDir: state, logFile } = (loadRun(values.run).config ?? {}) as { stateDir?: unknown; logFile?: unknown };
   if (typeof state !== "string" || !state) throw new Error("config: stateDir must be a non-empty string");
-  const server = createPage(state, COMPARISONS);
+  const server = createPage(state, [...COMPARISONS, folder("swarm-comparison-4")], {
+    logFile: typeof logFile === "string" ? logFile : undefined,
+    witness: folder("witness-comparison"),
+  });
   server.listen(port, "127.0.0.1", () => {
     const address = server.address();
     console.log(`http://127.0.0.1:${typeof address === "object" && address ? address.port : port}/`);
