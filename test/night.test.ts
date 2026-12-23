@@ -27,7 +27,8 @@ test("a night runs cases until the hours are up and writes progress and the repo
   const progress = JSON.parse(readFileSync(join(root, "state/progress.json"), "utf8"));
   assert.deepEqual(progress.counts, { checked: 6 });
   assert.ok(progress.events.length <= 20);
-  assert.match(report(), /## Done\n- case /);
+  assert.match(report(), /^# Rashomon night report, \d{4}-\d\d-\d\d\n\nWritten by our program: /);
+  assert.match(report(), /6 matched with no test added/);
 });
 
 test("the spending limit survives a restart", async (t) => {
@@ -162,7 +163,7 @@ test("three errors make a failed case and the night goes on", async (t) => {
   assert.equal(events("case error").length, 3);
   assert.equal(state.results[0]!.status, "failed");
   assert.ok(state.results.length > 1);
-  const wrong = report().split("## Went wrong")[1]!.split("## Not checked")[0]!;
+  const wrong = report().split("## What went wrong")[1]!.split("## Tomorrow")[0]!;
   assert.match(wrong, /- case .*`boom # not a heading \[x\]\(http:\/\/e\)`/);
   assert.ok(!report().includes("\n# not"));
 });
@@ -179,7 +180,7 @@ test("a step that runCase reports as failed is tried again", async (t) => {
   assert.deepEqual(state.results.map((r) => r.status), ["checked"]);
 });
 
-test("the report asks at most five questions", async (t) => {
+test("the report shows every question with each witness's answer", async (t) => {
   const { root, report } = setup(t);
   const { clock, deps } = fakeDeps();
   const answer = { model: "m", status: "answer" as const, value: 2, excerpt: 1, quote: "a rule", reason: "" };
@@ -190,23 +191,23 @@ test("the report asks at most five questions", async (t) => {
       return finished(args, { status: "question", reason: "split", answers: [answer, answer, answer] });
     },
   });
-  const asked = report().split("## Needs your answer")[1]!.split("## Went wrong")[0]!;
-  assert.equal(asked.match(/^- case /gm)!.length, 5);
-  assert.equal(asked.match(/the code returned `1`/g)!.length, 5);
-  assert.match(asked, /quoting `a rule`/);
-  assert.match(asked, /And 4 more\./);
+  const asked = report().split("## Needs your answer")[1]!.split("## Added to the code")[0]!;
+  assert.equal(asked.match(/^### /gm)!.length, 9);
+  assert.equal(asked.match(/\| The code gives \| `£1` \|/g)!.length, 9);
+  assert.match(asked, /\| The quoted rule \| `a rule` from `not recorded` \|/);
   const headings = report().match(/^## .*/gm);
   assert.deepEqual(headings, [
-    "## Done",
     "## Needs your approval",
     "## Needs your answer",
-    "## Went wrong",
-    "## Not checked",
-    "## Numbers",
+    "## Added to the code",
+    "## The rules don't say",
+    "## What went wrong",
+    "## Tomorrow",
+    "## The numbers",
   ]);
 });
 
-test("the report groups untried squares, shortens rule gaps and names the models", async (t) => {
+test("the report groups untried squares and rule gaps and names the models", async (t) => {
   const { root, report } = setup(t);
   const { clock, deps } = fakeDeps();
   await runNight(makeConfig(root, { hours: 3 }), {
@@ -216,9 +217,9 @@ test("the report groups untried squares, shortens rule gaps and names the models
       throw new Error("no scouts"); // leaves every square untried
     },
   });
-  const notChecked = report().split("## Not checked")[1]!.split("## Numbers")[0]!;
-  assert.equal(notChecked.match(/no written rule found/g)!.length, 15);
-  assert.match(notChecked, /- and \d+ more with no written rule/);
+  const unsaid = report().split("## The rules don't say")[1]!.split("## What went wrong")[0]!;
+  assert.match(unsaid, /- `one`: \d+ with no written rule, for example case /);
+  const notChecked = report().split("Not checked:")[1]!.split("<details>")[0]!;
   assert.match(notChecked, /- never tried: one, angles money, time, people, order\n/);
   assert.match(report(), /differ only in a combined total/);
   assert.match(report(), /claude-opus-5-6, claude-sonnet-5-6, claude-fable-5-2/);
@@ -248,7 +249,7 @@ test("cases without held rules are neither queued nor run, and are logged and co
   assert.ok(left.some((e) => e.team === "team-1" && e.year === "2022/23" && e.country === "England/NI/Wales"));
   assert.ok(left.some((e) => e.team === "boundary"));
   assert.equal(Object.values(state.unheld!).reduce((a, b) => a + b), left.length);
-  assert.match(report(), new RegExp(`## Not checked\\n- ${left.length} suggested or boundary cases left out, no rules held: \\w+ 2022/23: \\d`));
+  assert.match(report(), new RegExp(`Not checked:\\n\\n- ${left.length} suggested or boundary cases left out, no rules held: \\w+ 2022/23: \\d`));
 });
 
 test("an error outside a case does not end the night", async (t) => {
@@ -483,16 +484,16 @@ test("a round cut off by a kill runs again: nothing is added twice and the spend
 test("a round waits until the money for four calls fits", async (t) => {
   const { root, events } = setup(t);
   const config = makeConfig(root);
-  createSpend(config.spendFile, 10).add({ source: "claude", model: "m", usd: 8.7 });
+  createSpend(config.spendFile, 10).add({ source: "claude", model: "m", usd: 8.2 });
   const later = fakeDeps({ scout: async () => spread() });
   later.clock.at = 0;
   await runNight(config, later.deps);
   assert.ok(events("swarm round").length >= 1);
 
-  // 0.3 is left under the limit: less than four calls, though more than nothing
+  // 0.3 is left under the limit beside the writer's 0.5: less than four calls, though more than nothing
   const tight = setup(t);
   const other = makeConfig(tight.root);
-  createSpend(other.spendFile, 10).add({ source: "claude", model: "m", usd: 9.7 });
+  createSpend(other.spendFile, 10).add({ source: "claude", model: "m", usd: 9.2 });
   await runNight(other, fakeDeps().deps);
   assert.equal(tight.events("swarm round").length, 0);
 });

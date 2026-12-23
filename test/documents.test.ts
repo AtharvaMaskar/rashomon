@@ -197,8 +197,8 @@ test("a night with its own documents runs only functions with rules and reports 
   assert.ok(given.every((g) => g === "taxed Rules, rules.md"));
   assert.deepEqual(state.noRules, ["unknown"]);
   const report = readFileSync(join(root, "state/report.md"), "utf8");
-  assert.match(report, /## Not checked\n(.*\n)*- unknown: no rules found in the documents/);
-  assert.match(report, /## Rules used\n- `Rules`: `rules\.md`, fetched \S+, sha256 [0-9a-f]{12}\n/);
+  assert.match(report, /## The rules don't say\n(.*\n)*- `unknown`: no rules found in the documents/);
+  assert.match(report, /Rules used:\n\n- `Rules`: `rules\.md`, fetched \S+, sha256 [0-9a-f]{12}\n/);
   assert.equal(readLog(config.logFile).filter((e) => e.event === "no rules held").length, 0);
 
   // nothing to check at all: the run ends without a call, and says so
