@@ -90,7 +90,10 @@ The morning report has these parts: **Done, Needs your approval, Needs your answ
 - **Keys are kept back.** Rashomon removes the Claude, SonarQube and GitHub keys from its environment before it starts any other program.
 - **A test must earn its merge.** It must pass on the real code and fail when we plant a bug that changes this case's result. SonarQube must pass the exact commit. The project's own checks must pass; if none run, its whole test suite must pass here. The pull request must add that one test file and nothing else.
 - **Fixes wait for a person.** Before a fix is offered, its test must fail on the old code, pass on the new code, and the whole test suite must still pass.
-- **Spending has a limit.** The night also spreads the money over its hours. When it is ahead of that pace, it does free work: it plants bugs and records which ones your existing tests miss. Scouts are shown the missed bugs.
+- **The crew works to a budget.** We gave our 6-hour run US$25. Plain code enforces it, not a prompt:
+  - Every paid call, by Claude or Tirion, is written to a spending file, so the total survives a kill and restart.
+  - No new case starts unless at least US$1 is left, plus 50 cents kept for the morning report.
+  - The money is spread over the night. When the crew gets ahead of that pace, it does free work: it plants bugs and records which ones your existing tests miss, and scouts are shown those. When that is done too, it waits, and the log says `idle: waiting for budget`.
 - **One repository only.** Rashomon refuses to push or merge anywhere except the repository in the settings.
 
 The [limits](#known-limits) below say where these protections stop.

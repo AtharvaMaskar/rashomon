@@ -25,7 +25,7 @@ When the night ends, one agent (`claude-opus-5-6`, no tools) writes the words of
 
 `src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` and the whole log as `log.jsonl` (left out if it breaks the rules below) to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
 
-The idea of showing agents as people in a town comes from [AI Town](https://github.com/a16z-infra/ai-town) (MIT); none of its code or pictures is used.
+The idea of showing agents as people in a town comes from [AI Town](https://github.com/a16z-infra/ai-town) (MIT), and so do the page's map, characters and fonts: see [`src/town/CREDITS.md`](../src/town/CREDITS.md).
 
 ## Your own project
 
