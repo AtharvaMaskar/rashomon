@@ -26,7 +26,7 @@ A failed call is retried twice, then its case is left out of both sides and coun
 
 ## The result
 
-Raw data: [`runs/witness-comparison`](../runs/witness-comparison). The run reached its 4 dollar limit before the last cases: 54 of 60 cases ran in group A, and 18 of 20 in group B.
+Raw data: [`runs/witness-comparison`](../runs/witness-comparison). The run stopped at 3.70 dollars, because the next case might have passed the 4 dollar limit: 54 of 60 cases ran in group A, and 18 of 20 in group B.
 
 | | A: three Haiku 5.5, sealed | A: shared | B: our real trio, sealed | B: shared |
 |---|---|---|---|---|
@@ -37,6 +37,6 @@ Raw data: [`runs/witness-comparison`](../runs/witness-comparison). The run reach
 
 **This does not support our reason for keeping witnesses apart.** In group A, sharing left the main measure the same. In group B there were no wrong answers, so the test could not tell. We did not see the rise the study reports; its agents, task and way of sharing were different.
 
-**What it did show: the choice of witnesses matters more than hiding their answers.** Three small models agreed on the same wrong answer in 1 case out of 6. The trio Rashomon uses gave 54 correct answers out of 54, on ordinary amounts with the official rates in hand. The night looks for awkward cases, which are harder, so expect it to do worse there.
+**What it did show: the choice of witnesses matters more than hiding their answers.** Three small models agreed on the same wrong answer in 1 case out of 6. Most of that comes from one function: 27 of their 31 wrong sealed answers were about the apprenticeship levy. The trio Rashomon uses gave 54 correct answers out of 54, on ordinary amounts with the official rates in hand. The night looks for awkward cases, which are harder, so expect it to do worse there.
 
 We still keep the witnesses apart. It costs nothing, and an answer given alone is easier for a person to weigh.
