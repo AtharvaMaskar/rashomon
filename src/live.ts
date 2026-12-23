@@ -1,5 +1,5 @@
 // A public, view-only copy of the page's data, pushed to the live-data branch. It only reads the run.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -55,8 +55,8 @@ export function forbidden(text: string, keys: (string | undefined)[]): string | 
   return addresses.some((a) => !a.toLowerCase().endsWith("@users.noreply.github.com")) ? "an e-mail address" : null;
 }
 
-/** One ordinary commit of the two files on top of the branch, then a push. Unpushed commits go with the next one. */
-async function snapshot(dir: string, remote: string, text: string, at: string): Promise<void> {
+/** One ordinary commit of the files on top of the branch, then a push. Unpushed commits go with the next one. */
+async function snapshot(dir: string, remote: string, text: string, at: string, log: Buffer | null): Promise<void> {
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(dir, ".git"))) await git(dir, ["init", "-q"]);
   // named outright, so that a broken clone never makes git use the repository around it
@@ -72,14 +72,17 @@ async function snapshot(dir: string, remote: string, text: string, at: string): 
   }
   writeFileSync(join(dir, "data.json"), text);
   writeFileSync(join(dir, "README.md"), README);
+  if (log) writeFileSync(join(dir, "log.jsonl"), log);
   await own("read-tree", "--empty");
-  await own("add", "-f", "data.json", "README.md");
+  await own("add", "-f", "data.json", "README.md", ...(log ? ["log.jsonl"] : []));
   await own("commit", "-q", "-m", `Snapshot ${at}`);
   await own("push", "-q", remote, `HEAD:refs/heads/${BRANCH}`);
 }
 
 export type Live = {
   build: () => { progress: Record<string, unknown> | null };
+  /** The whole log file, or null when there is none. */
+  log?: () => Buffer | null;
   /** The publisher's own clone. */
   dir: string;
   remote: string;
@@ -92,6 +95,7 @@ export type Live = {
 /** Publishes at each tick, and returns once a snapshot of the finished run has been pushed. */
 export async function live({
   build,
+  log = () => null,
   dir,
   remote,
   minutes,
@@ -103,11 +107,18 @@ export async function live({
     try {
       const built = build();
       const publishedAt = new Date().toISOString();
-      const text = JSON.stringify({ ...built, publishedAt });
+      let whole = log();
+      // the same rules as for the data; a refused log leaves the data to go out alone
+      const refused = whole && forbidden(whole.toString("utf8"), keys);
+      if (refused) {
+        say(`the log is not published: it holds ${refused}`);
+        whole = null;
+      }
+      const text = JSON.stringify({ ...built, publishedAt, logAvailable: whole !== null });
       const why = forbidden(text, keys);
       if (why) say(`not published: the data holds ${why}`);
       else {
-        await snapshot(dir, remote, text, publishedAt);
+        await snapshot(dir, remote, text, publishedAt, whole);
         say(`published ${publishedAt}`);
         if (typeof built.progress?.finishedAt === "number") return;
       }
@@ -127,6 +138,10 @@ async function main() {
   const from = sources(values.run);
   await live({
     build: () => data(...from),
+    log: () => {
+      const file = from[2].logFile;
+      return file && existsSync(file) ? readFileSync(file) : null;
+    },
     dir: join(NIGHT_DIR, "live-data"),
     remote: await resolveOrigin(fileURLToPath(new URL("..", import.meta.url))),
     minutes,

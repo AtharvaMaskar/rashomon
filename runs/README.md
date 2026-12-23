@@ -16,7 +16,9 @@ node src/basin-run.ts --test <1|2> --run <name>     # writes the test's folder h
 node src/live.ts --run <name> [--minutes <n>]       # publishes the page's data while the run works
 ```
 
-`src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
+`src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` and the whole log as `log.jsonl` (left out if it breaks the rules below) to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
+
+The idea of showing agents as people in a town comes from [AI Town](https://github.com/a16z-infra/ai-town) (MIT); none of its code or pictures is used.
 
 ## Your own project
 
@@ -42,7 +44,7 @@ Two optional settings point the crew at another library and its rules. Give both
 - A section (from one heading to the next) belongs to a function when it holds one of its `about` phrases or its name, as whole words. A function with no such section is not run and is listed under "Not checked". Otherwise it gets every section if all come to under 20,000 characters, and if not, its own sections, best match first, up to 20,000.
 - The report's "Rules used" part names each document, when it was fetched and its hash.
 
-Two limits: the page (`src/page.ts`) still lists the HMRC functions, and writing tests and planting bugs need jest in the target.
+One limit: writing tests and planting bugs need jest in the target.
 
 ## Connecting a repository
 
