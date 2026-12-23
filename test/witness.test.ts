@@ -67,7 +67,7 @@ test("the Anthropic request carries the key and model and offers no tool", async
   assert.equal(answer.status, "answer");
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.headers.get("x-api-key"), "test-key");
-  assert.equal(sent[0]!.body.model, "claude-haiku-5-5");
+  assert.equal(sent[0]!.body.model, "claude-fable-5-2");
   assert.equal(sent[0]!.body.tools, undefined);
 });
 
@@ -113,8 +113,16 @@ test("each witness call is costed from its usage, or five cents without it", asy
   assert.deepEqual(seen.map((c) => [c.source, c.model, c.usd]), [
     ["claude", "claude-opus-5-6", 24],
     ["claude", "claude-sonnet-5-6", 12],
-    ["claude", "claude-haiku-5-5", 0.05],
+    ["claude", "claude-fable-5-2", 0.05],
   ]);
+});
+
+test("the third witness is priced at 8 and 40 dollars per million tokens", async () => {
+  const usage = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
+  const providers = WITNESSES.map(({ id }) => functionModel({ id, respond: () => ({ content: JSON.stringify(reply), usage }) }));
+  const seen: Cost[] = [];
+  await createWitnesses({ apiKey: "unused", providers, onCost: (cost) => seen.push(cost) })(2, request);
+  assert.equal(seen[0]!.usd, 48);
 });
 
 test("a refused reply is still costed", async () => {

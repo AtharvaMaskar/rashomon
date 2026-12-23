@@ -73,7 +73,8 @@ pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
 <script nonce="__NONCE__">
 "use strict";
 const VIEWS = ["swarms", "tonight", "cases", "report"];
-const SWARMS = [["together", "Ordinary swarm: sharing ideas"], ["apart", "Rashomon: working apart"]];
+const DESIGNS = ["together", "apart", "guided"]; // ordinary first, our latest design last
+const SUBJECTS = { together: "the ordinary swarm", apart: "Rashomon working apart", guided: "Rashomon's second design" };
 const STATUSES = ["merged", "needs-approval", "question", "gap", "failed", "checked"];
 const STATUS_WORDS = { merged: "Merged", "needs-approval": "Needs approval", question: "Question", gap: "Rule gap", failed: "Failed", checked: "Checked" };
 const byId = (id) => document.getElementById(id);
@@ -87,6 +88,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let data = null;
 let raw = "";
 let run = 1;
+let test = 0;
 let frame = null; // null shows every call
 let timer = 0;
 let filter = "";
@@ -146,7 +148,35 @@ function regionMap(count, marks) {
 
 /* Swarms */
 
-const runLines = () => list(data.suggestions).filter((l) => l.run === run);
+const chosen = () => obj(list(data.tests)[test]);
+const runLines = () => list(chosen().suggestions).filter((l) => l.run === run);
+
+/** The chosen test's designs as [name, title]; summary.json is only there once a test has ended. */
+function designs() {
+  const names = new Set([...Object.keys(obj(obj(chosen().summary).swarms)), ...list(chosen().suggestions).map((l) => l.swarm)]);
+  const second = names.has("guided");
+  const titles = {
+    together: second ? "Ordinary swarm" : "Ordinary swarm: sharing ideas",
+    apart: "Rashomon: working apart",
+    guided: "Rashomon, second design",
+  };
+  return DESIGNS.filter((name) => names.has(name)).map((name) => [name, titles[name]]);
+}
+
+/** Functions visited in one run; older summaries do not hold it, so it is counted from the calls. */
+function visited(swarm, values) {
+  const of = (n) => new Set(list(chosen().suggestions).filter((l) => l.swarm === swarm && l.run === n && !l.status).map((l) => l.targetId)).size;
+  return num(values.functions) ?? (of(values.run) || null);
+}
+
+/** A design's averages: regions, share of repeats and functions visited. */
+function measured(swarm) {
+  const mine = obj(obj(obj(chosen().summary).swarms)[swarm]);
+  const mean = obj(mine.mean);
+  const counts = list(mine.runs).map((r) => visited(swarm, obj(r))).filter((n) => n !== null);
+  const functions = num(mean.functions) ?? (counts.length ? counts.reduce((a, b) => a + b, 0) / counts.length : null);
+  return { regions: num(mean.regions), repeats: num(mean.repeatShare), functions };
+}
 function lastCall(lines) {
   const done = new Set(lines.filter((l) => l.status).map((l) => l.call));
   return Math.max(0, ...[...done].filter(Number.isInteger));
@@ -164,19 +194,30 @@ function swarmCounts(lines, swarm, upTo) {
   return count;
 }
 
+const round = (n) => String(Math.round(n * 100) / 100);
+const percent = (n) => `${(n * 100).toFixed(1)}%`;
+
 function headline() {
-  const summary = obj(data.summary);
-  const swarms = obj(summary.swarms);
-  const ours = num(obj(obj(swarms.apart).mean).regions);
-  const theirs = num(obj(obj(swarms.together).mean).regions);
-  if (ours === null || theirs === null) return "The comparison has not run yet";
-  const show = (n) => String(Math.round(n * 100) / 100);
-  const result = ours === theirs
-    ? `Both swarms found ${show(ours)} different regions on average`
-    : ours > theirs
-      ? `Working apart found more different regions than sharing ideas: ${show(ours)} against ${show(theirs)} on average`
-      : `Sharing ideas found more different regions than working apart: ${show(theirs)} against ${show(ours)} on average`;
-  return summary.status === "incomplete" ? `${result} (incomplete comparison)` : result;
+  const names = designs().map(([name]) => name);
+  const [other, ours] = [names[0], names[names.length - 1]];
+  const a = measured(ours);
+  const b = measured(other);
+  if (names.length < 2 || a.regions === null || b.regions === null) return "The comparison has not run yet";
+  // compared as shown, so two numbers that read the same are never called different
+  const part = (key, show, more, less, same) => {
+    if (a[key] === null || b[key] === null) return null;
+    const [x, y] = [show(a[key]), show(b[key])];
+    const word = x === y ? same : parseFloat(x) > parseFloat(y) ? more : less;
+    return `${word} (${x} against ${y})`;
+  };
+  const parts = [
+    part("regions", round, `found more regions than ${SUBJECTS[other]}`, `found fewer regions than ${SUBJECTS[other]}`, `found as many regions as ${SUBJECTS[other]}`),
+    part("repeats", percent, "had more repeats", "had fewer repeats", "had the same share of repeats"),
+    part("functions", round, "visited more functions", "visited fewer functions", "visited as many functions"),
+  ].filter(Boolean);
+  const said = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  const result = `${SUBJECTS[ours][0].toUpperCase()}${SUBJECTS[ours].slice(1)} ${said}, on average`;
+  return obj(chosen().summary).status === "incomplete" ? `${result} (incomplete comparison)` : result;
 }
 
 function stop() {
@@ -203,17 +244,17 @@ function play() {
 }
 
 function results() {
-  const measures = [["regions", "Different regions"], ["squares", "Squares touched"], ["repeatShare", "Share of repeats"], ["topFunctionShare", "Share in most used function"]];
+  const measures = [["regions", "Different regions"], ["squares", "Squares touched"], ["repeatShare", "Share of repeats"], ["topFunctionShare", "Share in most used function"], ["functions", "Functions visited"]];
   const rows = [];
-  for (const [swarm, title] of SWARMS) {
-    const mine = obj(obj(obj(data.summary).swarms)[swarm]);
-    const runs = list(mine.runs).map((r) => [`Run ${str(obj(r).run)}`, obj(r)]);
-    if (isObject(mine.mean)) runs.push(["Average", mine.mean]);
+  for (const [swarm, title] of designs()) {
+    const mine = obj(obj(obj(chosen().summary).swarms)[swarm]);
+    const runs = list(mine.runs).map((r) => [`Run ${str(obj(r).run)}`, { ...obj(r), functions: visited(swarm, obj(r)) }]);
+    if (isObject(mine.mean)) runs.push(["Average", { ...mine.mean, functions: measured(swarm).functions }]);
     for (const [name, values] of runs) {
       rows.push(row([title.split(":")[0], name, ...measures.map(([key]) => {
         const n = num(values[key]);
         if (n === null) return "-";
-        return key.endsWith("Share") ? `${(n * 100).toFixed(1)}%` : String(Math.round(n * 100) / 100);
+        return key.endsWith("Share") ? percent(n) : round(n);
       })]));
     }
   }
@@ -227,95 +268,93 @@ function drawSwarms() {
   const chooser = el("select", { id: "run", onchange: (e) => { stop(); run = Number(e.target.value); frame = null; drawSwarms(); } },
     [1, 2, 3].map((n) => el("option", { value: n }, `Run ${n}`)));
   chooser.value = String(run);
+  const tests = list(data.tests);
+  const which = el("select", { id: "test", onchange: (e) => { stop(); test = Number(e.target.value); frame = null; drawSwarms(); } },
+    tests.map((_, i) => el("option", { value: i }, `Test ${i + 1}`)));
+  which.value = String(test);
   fill("swarms",
     el("h1", null, headline()),
     el("div", { class: "bar" },
+      tests.length > 1 ? [el("label", { for: "test" }, "Test"), which] : null,
       el("label", { for: "run" }, "Run"), chooser,
       el("button", { id: "play", type: "button", onclick: play, disabled: last ? null : "" },
         reduced.matches ? "Next call" : timer ? "Pause" : "Play"),
       el("span", null, last ? `Call ${shown} of ${last}` : "No calls recorded for this run")),
-    el("div", { class: "maps" }, SWARMS.map(([swarm, title]) =>
+    el("div", { class: "maps" }, designs().map(([swarm, title]) =>
       el("div", null, el("h2", null, title), regionMap(swarmCounts(lines, swarm, shown))))),
     results(),
-    el("p", null, "Three runs are a demonstration, not proof. Our swarm also uses the region count to notice repeats, so read the other measures too."),
+    el("p", null, "Three runs are a demonstration, not proof.",
+      designs().some(([name]) => name === "apart") ? " Our swarm also uses the region count to notice repeats, so read the other measures too." : null),
   );
 }
 
 /* Tonight */
 
-const pick = (...values) => values.find((v) => v !== undefined && v !== null);
-function times() {
-  const p = obj(data.progress);
-  const t = obj(p.times);
-  const start = Date.parse(pick(p.startedAt, t.startedAt, obj(data.night).startedAt));
-  const end = Date.parse(pick(p.endedAt, p.finishedAt, t.endedAt, t.finishedAt, obj(data.night).endedAt));
-  return { start, end, updated: pick(p.updatedAt, p.at, t.updatedAt) };
-}
 function duration() {
-  const { start, end } = times();
-  if (Number.isNaN(start)) return "Not started";
-  const seconds = Math.max(0, Math.floor(((Number.isNaN(end) ? Date.now() : end) - start) / 1000));
+  const p = obj(data.progress);
+  const start = num(p.startedAt);
+  if (start === null) return "Not started";
+  const seconds = Math.max(0, Math.floor(((num(p.finishedAt) ?? Date.now()) - start) / 1000));
   return `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min`;
 }
-const clock = (at) => (Number.isNaN(Date.parse(at)) ? str(at) : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+/** A time in milliseconds, or a log line's ISO text. */
+const clock = (at) => (Number.isNaN(new Date(at).getTime()) ? str(at) : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 
 function money() {
-  const p = obj(data.progress);
-  const spend = obj(p.spend);
-  const spent = num(pick(spend.usd, spend.spentUsd, spend.spent, spend.total, p.spend, p.spendUsd));
-  const limit = num(pick(spend.limitUsd, spend.limit, p.spendLimitUsd, p.spendLimit, p.limitUsd, p.limit, obj(data.night).limitUsd));
+  const spend = obj(obj(data.progress).spend);
+  const spent = num(spend.totalUsd);
+  const limit = num(spend.limitUsd);
   if (spent === null) return "Not recorded";
   return limit === null ? `$${spent.toFixed(2)}, limit not recorded` : `$${spent.toFixed(2)} of $${limit.toFixed(2)}`;
 }
 
 function eventText(event) {
   const e = obj(event);
-  const said = pick(e.text, e.message);
-  if (said !== undefined) return str(said);
   const words = (v) => str(v).replace(/[-_]/g, " ");
   const what = {
     "step-start": `Started ${words(e.step)}`,
     "step-end": e.ok === false ? `${words(e.step)} failed` : `Finished ${words(e.step)}`,
     "write-attempt-failed": `Test writing attempt ${str(e.attempt)} failed`,
     resume: "Resumed after a stop",
-  }[e.event] || words(pick(e.event, e.type, "event"));
-  const rest = [["case", e.caseId], ["team", e.team], ["function", e.targetId], ["angle", e.angle], ["reason", e.reason]]
+  }[e.event] || words(e.event ?? "event");
+  const to = e.to && `${str(obj(e.to).targetId)} ${str(obj(e.to).angle)}`;
+  const rest = [["case", e.caseId], ["team", e.team], ["function", e.targetId], ["angle", e.angle], ["to", to], ["reason", e.reason]]
     .filter(([, v]) => v !== undefined).map(([k, v]) => `${k} ${str(v)}`);
   return [what, ...rest].join(", ");
 }
 
 function drawTonight() {
   const p = obj(data.progress);
-  if (!data.progress && !data.night) return fill("tonight", el("h1", null, "Tonight"), el("p", { class: "note" }, "No night has been recorded yet."));
-  const counts = obj(pick(p.counts, p.cases, p.byStatus));
+  if (!data.progress) return fill("tonight", el("h1", null, "Tonight"), el("p", { class: "note" }, "No night has been recorded yet."));
+  const counts = obj(p.counts);
   const count = new Map();
   for (const square of list(p.coverage)) {
     const s = obj(square);
-    count.set(`${s.targetId}|${s.angle}`, Array.isArray(s.keys) ? s.keys.length : num(s.keys) || 0);
+    count.set(`${s.targetId}|${s.angle}`, num(s.keys) || 0);
   }
-  const teams = Object.entries(obj(p.teams)).concat(list(p.teams).map((t, i) => [str(pick(obj(t).team, obj(t).name, i + 1)), t]));
+  const teams = Object.entries(obj(p.teams));
   const marks = new Map();
   for (const [name, team] of teams) {
     const key = `${obj(team).targetId}|${obj(team).angle}`;
     marks.set(key, [...(marks.get(key) || []), name]);
   }
-  const events = list(pick(p.events, p.lastEvents));
-  const { updated } = times();
+  const events = list(p.events);
   fill("tonight",
     el("h1", null, "Tonight"),
     facts([
       ["Time running", el("span", { id: "running" }, duration())],
-      ["Last update", updated ? clock(updated) : "Not recorded"],
+      ["Planned end", num(p.endsAt) === null ? "Not recorded" : clock(p.endsAt)],
+      ["Last update", num(p.updatedAt) === null ? "Not recorded" : clock(p.updatedAt)],
       ["Money spent", money()],
       ["Cases", Object.entries(counts).map(([k, v]) => `${STATUS_WORDS[k] || k}: ${str(v)}`).join(", ") || "None counted"],
     ]),
     el("h2", null, "Map"),
-    data.progress ? regionMap(count, marks) : el("p", { class: "note" }, "No progress file yet."),
+    regionMap(count, marks),
     teams.length ? el("ul", { class: "plain" }, teams.map(([name, team]) =>
-      el("li", null, `Team ${name}: ${str(obj(team).targetId)}, ${str(obj(team).angle)}; tries without a new region: ${str(pick(obj(team).dry, "-"))}`))) : null,
+      el("li", null, `Team ${name}: ${str(obj(team).targetId)}, ${str(obj(team).angle)}; tries without a new region: ${str(obj(team).dry ?? "-")}`))) : null,
     el("h2", null, "Last events"),
     events.length
-      ? el("ul", { class: "plain" }, events.slice().reverse().map((e) => el("li", null, `${clock(obj(e).at || obj(e).time || "")} ${eventText(e)}`)))
+      ? el("ul", { class: "plain" }, events.slice().reverse().map((e) => el("li", null, `${clock(obj(e).at || "")} ${eventText(e)}`)))
       : el("p", { class: "note" }, "No events yet."),
   );
 }

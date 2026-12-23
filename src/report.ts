@@ -3,8 +3,10 @@ import type { CaseRecord } from "./case-workflow.ts";
 import type { LogEntry } from "./log.ts";
 import { coverage } from "./map.ts";
 import type { NightState } from "./night.ts";
+import { WITNESSES } from "./witness.ts";
 
 const MAX_QUESTIONS = 5;
+const MAX_GAPS = 15;
 
 /** Text from a model or a process, inside a code span: it cannot make headings, links or HTML. */
 const quoted = (value: unknown): string => {
@@ -57,10 +59,14 @@ export function writeReport(
   });
   if (questions.length > MAX_QUESTIONS) asked.push(`And ${questions.length - MAX_QUESTIONS} more.`);
 
-  const untried = coverage(state.map).filter((square) => square.tries === 0);
+  const untried = new Map<string, string[]>();
+  for (const { targetId, angle, tries } of coverage(state.map)) {
+    if (!tries) untried.set(targetId, [...(untried.get(targetId) ?? []), angle]);
+  }
   const notChecked = [
-    ...untried.map((s) => `- never tried: ${s.targetId}, angle ${s.angle}`),
-    ...gaps.map((r) => `${head(r)}: no written rule found, ${quoted(r.reason)}`),
+    ...[...untried].map(([targetId, angles]) => `- never tried: ${targetId}, angles ${angles.join(", ")}`),
+    ...gaps.slice(0, MAX_GAPS).map((r) => `${head(r)}: no written rule found, ${quoted(r.reason)}`),
+    ...(gaps.length > MAX_GAPS ? [`- and ${gaps.length - MAX_GAPS} more with no written rule`] : []),
     ...(state.current ? [`- case ${state.current.id} was not finished`] : []),
     ...(state.queue.length ? [`- ${state.queue.length} suggested cases were skipped`] : []),
     ...(state.boundaryTotal > state.boundaryPos
@@ -108,11 +114,12 @@ export function writeReport(
     `- restarts: ${restarts.length}, gaps of ${Math.round(gapSeconds)} seconds in total`,
     `- cases: ${state.results.length}`,
     `- repeats caught: ${events("repeat").length}`,
-    `- teams moved: ${events("move").length}`,
+    `- teams moved for repeats: ${events("move").length}`,
     `- spend: ${money}`,
     `- planted bugs: ${state.survey.results.length}, missed: ${missed.length}`,
+    "- Situations are told apart by single limits, so two cases that differ only in a combined total can count as the same.",
     "",
-    "The witnesses' agreement is a clue, not proof. All three are Claude models and may share mistakes.",
+    `The witnesses' agreement is a clue, not proof. All three are Claude models (${WITNESSES.map((w) => w.model).join(", ")}) and may share mistakes.`,
     "",
   ].join("\n");
 }

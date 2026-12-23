@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -53,7 +53,7 @@ test("spending ahead of time sends work to the survey", async (t) => {
   const state = await runNight(makeConfig(root), {
     ...deps,
     runCase: async (args) => {
-      args.onCost({ source: "claude", model: "m", usd: 4 });
+      args.onCost!({ source: "claude", model: "m", usd: 4 });
       order.push("case");
       return finished(args);
     },
@@ -73,12 +73,10 @@ test("spending ahead of time sends work to the survey", async (t) => {
 
 test("a stuck team is moved and logged", async (t) => {
   const { root, events } = setup(t);
-  const seen: string[][] = [];
   const { clock, deps } = fakeDeps({
-    scout: async ({ target, tried }) => {
+    scout: async ({ target }) => {
       clock.at += 10 * 60_000; // once the boundaries run out, only scouts move the clock
-      seen.push(tried);
-      return [{ input: target.base, reason: "again" }];
+      return Array(5).fill({ input: target.base, reason: "again" });
     },
   });
   const state = await runNight(makeConfig(root, { hours: 20 }), deps);
@@ -87,7 +85,60 @@ test("a stuck team is moved and logged", async (t) => {
   const [move] = events("move");
   assert.notDeepEqual(move!.from, move!.to);
   assert.ok(Object.keys(state.map.squares).length > 4);
-  assert.ok(seen.some((tried) => tried.length > 0));
+});
+
+test("after each scout call the team moves on, and scouts see every team's latest inputs", async (t) => {
+  const { root, events } = setup(t);
+  const seen: { tried: string[]; triedByAll: string[] }[] = [];
+  let income = 1000;
+  const { clock, deps } = fakeDeps({
+    scout: async ({ tried, triedByAll }) => {
+      clock.at += 60_000;
+      seen.push({ tried, triedByAll: triedByAll! });
+      return Array.from({ length: 5 }, () => ({ input: { income: income++ }, reason: "secret reason" }));
+    },
+  });
+  // cases take no time here, so the clock moves with the scouts alone
+  await runNight(makeConfig(root), { ...deps, runCase: async (args) => finished(args) });
+  const moves = events("next square");
+  assert.equal(moves.length, events("scout").length);
+  for (const move of moves) assert.notDeepEqual(move.from, move.to);
+  // the second team sees what the first one suggested, inputs only
+  assert.deepEqual(seen[1]!.tried, []);
+  assert.equal(seen[1]!.triedByAll.length, 5);
+  assert.match(seen[1]!.triedByAll[0]!, /^\w+ \{"income":1000\}$/);
+  assert.equal(seen.at(-1)!.triedByAll.length, 150);
+  assert.ok(seen.at(-1)!.triedByAll.at(-1)!.includes(String(income - 6)));
+});
+
+test("a case that kills the process every time is given up after 6 starts", async (t) => {
+  const { root } = setup(t);
+  const stateFile = join(root, "state/night.json");
+  let snapshot = "";
+  const { deps } = fakeDeps();
+  await runNight(makeConfig(root, { hours: 0.1 }), {
+    ...deps,
+    runCase: async (args) => {
+      snapshot ||= readFileSync(stateFile, "utf8"); // what a kill here would leave behind
+      return deps.runCase(args);
+    },
+  });
+  const left = JSON.parse(snapshot);
+  assert.equal(left.current.starts, 1);
+
+  for (const [starts, status, runs] of [[5, "checked", 1], [6, "failed", 0]] as const) {
+    writeFileSync(stateFile, JSON.stringify({ ...left, current: { ...left.current, starts } }));
+    let ran = 0;
+    const again = await runNight(makeConfig(root, { hours: 0.1 }), {
+      ...deps,
+      runCase: async (args) => {
+        if (JSON.stringify(args.input) === JSON.stringify(left.current.input)) ran++;
+        return deps.runCase(args);
+      },
+    });
+    assert.equal(again.results.find((r) => r.id === left.current.id)!.status, status);
+    assert.equal(ran, runs);
+  }
 });
 
 test("three errors make a failed case and the night goes on", async (t) => {
@@ -154,6 +205,24 @@ test("the report asks at most five questions", async (t) => {
   ]);
 });
 
+test("the report groups untried squares, shortens rule gaps and names the models", async (t) => {
+  const { root, report } = setup(t);
+  const { clock, deps } = fakeDeps();
+  await runNight(makeConfig(root, { hours: 3 }), {
+    ...deps,
+    runCase: async (args) => ((clock.at += 7 * 60_000), finished(args, { status: "gap", reason: "no rule" })),
+    scout: async () => {
+      throw new Error("no scouts"); // leaves every square untried
+    },
+  });
+  const notChecked = report().split("## Not checked")[1]!.split("## Numbers")[0]!;
+  assert.equal(notChecked.match(/no written rule found/g)!.length, 15);
+  assert.match(notChecked, /- and \d+ more with no written rule/);
+  assert.match(notChecked, /- never tried: one, angles money, time, people, order\n/);
+  assert.match(report(), /differ only in a combined total/);
+  assert.match(report(), /claude-opus-5-6, claude-sonnet-5-6, claude-fable-5-2/);
+});
+
 test("an error outside a case does not end the night", async (t) => {
   const { root, events } = setup(t);
   const { deps } = fakeDeps({
@@ -175,7 +244,7 @@ test("scout replies are priced", async () => {
   const costs: Cost[] = [];
   const suggest = createScout({ providers: [metered(provider, (cost) => costs.push(cost))], model: "scripted" });
   await suggest({ target: TARGETS[0]!, angle: "money", rules: "", code: "", tried: [] });
-  assert.deepEqual(costs.map((c) => c.usd), [5.25]);
+  assert.deepEqual(costs.map((c) => c.usd), [3.5]);
 });
 
 test("a bad config is refused", (t) => {

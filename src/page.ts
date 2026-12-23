@@ -52,7 +52,7 @@ function cases(state: string) {
       .map((entry) => entry.name)
       .sort();
   } catch {
-    return null;
+    return []; // no case has started
   }
   return names.flatMap((id) => {
     const file = join(state, id, "outcome.json");
@@ -60,20 +60,22 @@ function cases(state: string) {
   });
 }
 
-export function data(state: string, comparison: string) {
+/** `comparisons` are the swarm tests' folders, in order: Test 1, Test 2. */
+export function data(state: string, comparisons: string[]) {
   return {
     functions: HMRC.map((target) => target.id),
     angles: ANGLES,
-    night: object(join(state, "night.json")),
     progress: object(join(state, "progress.json")),
-    cases: cases(state),
+    cases: cases(join(state, "cases")),
     report: text(join(state, "report.md")),
-    summary: object(join(comparison, "summary.json")),
-    suggestions: suggestions(join(comparison, "suggestions.jsonl")),
+    tests: comparisons.map((folder) => ({
+      summary: object(join(folder, "summary.json")),
+      suggestions: suggestions(join(folder, "suggestions.jsonl")),
+    })),
   };
 }
 
-export function createPage(state: string, comparison: string): Server {
+export function createPage(state: string, comparisons: string[]): Server {
   const html = readFileSync(new URL("./page.html", import.meta.url), "utf8");
   const server = createServer((request, response) => {
     const address = server.address();
@@ -98,7 +100,7 @@ export function createPage(state: string, comparison: string): Server {
       });
     }
     if (request.method === "GET" && request.url === "/data") {
-      return send(200, "application/json", JSON.stringify(data(state, comparison)));
+      return send(200, "application/json", JSON.stringify(data(state, comparisons)));
     }
     send(404, "text/plain", "not found\n");
   });
@@ -107,11 +109,11 @@ export function createPage(state: string, comparison: string): Server {
 
 function main() {
   const { values } = parseArgs({
-    options: { state: { type: "string" }, comparison: { type: "string" }, port: { type: "string" } },
+    options: { state: { type: "string" }, comparison: { type: "string", multiple: true }, port: { type: "string" } },
   });
   const port = Number(values.port ?? 4173);
   if (!values.state || !values.comparison || !Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error("usage: node src/page.ts --state <folder> --comparison <folder> [--port n]");
+    throw new Error("usage: node src/page.ts --state <folder> --comparison <folder> [--comparison <folder>] [--port n]");
   }
   const server = createPage(values.state, values.comparison);
   server.listen(port, "127.0.0.1", () => {

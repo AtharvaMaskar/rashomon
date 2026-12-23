@@ -12,14 +12,14 @@ import type { Json, WitnessAnswer, WitnessRequest } from "./types.ts";
 export const WITNESSES = [
   { id: "anthropic:opus", model: "claude-opus-5-6" },
   { id: "anthropic:sonnet", model: "claude-sonnet-5-6" },
-  { id: "anthropic:haiku", model: "claude-haiku-5-5" },
+  { id: "anthropic:fable", model: "claude-fable-5-2" },
 ] as const;
 
 /** Dollars per million tokens. */
 const PRICES = {
   "claude-opus-5-6": { input: 4, output: 20 },
   "claude-sonnet-5-6": { input: 2, output: 10 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  "claude-fable-5-2": { input: 8, output: 40 },
 };
 
 /** Cached input is already inside inputTokens and is not discounted; reasoning is billed as output. */
