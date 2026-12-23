@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { rulesFor } from "../src/rule-library.ts";
+import { hasRules, rulesFor } from "../src/rule-library.ts";
 import { HMRC } from "../src/targets/hmrc.ts";
 
 const dir = join(import.meta.dirname, "../rules/hmrc");
@@ -40,6 +40,21 @@ test("a year without an employers page gets none, never another year's", () => {
       assert.ok(!sources.some((s) => s.includes("rates-and-thresholds")), t.id);
     }
   }
+});
+
+test("hasRules needs a page with rates for the year, and a listed year for Scotland", () => {
+  const cases: [id: string, input: { [key: string]: string }, held: boolean][] = [
+    ["calculateIncomeTax", {}, true],
+    ["calculateIncomeTax", { taxYear: "2022/23" }, false],
+    ["calculateIncomeTax", { taxYear: "2023/24" }, true],
+    ["calculateIncomeTax", { taxYear: "2023/24", country: "Scotland" }, false],
+    ["calculateIncomeTax", { taxYear: "2024/25", country: "Scotland" }, true],
+    ["calculateEmployeeNationalInsurance", { taxYear: "2022/23" }, false],
+    ["calculateStudentLoanRepayments", { taxYear: "2023/24" }, false],
+    ["calculatePensionAnnualAllowance", { taxYear: "2022/23" }, true],
+    ["calculateCorporationTax", { taxYear: "2022/23" }, true],
+  ];
+  for (const [id, input, held] of cases) assert.equal(hasRules(target(id), input), held, `${id} ${JSON.stringify(input)}`);
 });
 
 test("Scotland and England get different band tables", () => {

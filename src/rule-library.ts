@@ -95,14 +95,46 @@ const TABLE: Record<string, (c: Case) => Pick[]> = {
   ],
 };
 
+const readReadme = (rulesDir: string) => readFileSync(join(rulesDir, "library-readme.md"), "utf8");
+
+function defaultYear(readme: string): string {
+  const year = /`taxYear`[^\n]*\(default is "(\d{4}\/\d{2})"\)/.exec(readme)?.[1];
+  if (!year) throw new Error("library-readme.md no longer states the default taxYear");
+  return year;
+}
+
+const inputs = (input: Json): { [key: string]: Json } =>
+  input !== null && typeof input === "object" && !Array.isArray(input) ? input : {};
+
+/** The case's tax year and country, the library's defaults where absent. */
+export function yearAndCountry(input: Json, rulesDir: string = RULES_DIR): { year: string; country: string } {
+  const { taxYear, country } = inputs(input);
+  return {
+    year: String(taxYear === undefined ? defaultYear(readReadme(rulesDir)) : taxYear),
+    country: String(country ?? "England/NI/Wales"),
+  };
+}
+
+/** Whether a page with rates for this function covers the case's year, and its country if that is Scotland. */
+export function hasRules(target: TargetFn, input: Json, rulesDir: string = RULES_DIR): boolean {
+  const { year, country } = yearAndCountry(input, rulesDir);
+  if (country === "Scotland") {
+    const list = /^Scotland:\n\n((?:- .*\n)+)/m.exec(readReadme(rulesDir))?.[1];
+    if (!list) throw new Error("library-readme.md no longer lists the years for Scotland");
+    if (!list.includes(`- ${year}`)) return false;
+  }
+  const picks = TABLE[target.fn]?.({ year, country: country === "Scotland" ? country : "England and Northern Ireland" });
+  // the taper page has no rates for a particular year
+  return (picks ?? []).some((pick) => pick !== TAPER);
+}
+
 /** The written rules a witness needs for one case, word for word. */
 export function rulesFor(target: TargetFn, input: Json, rulesDir: string = RULES_DIR): Excerpt[] {
   const read = (file: string) => readFileSync(join(rulesDir, file), "utf8");
-  const readme = read("library-readme.md");
-  const given: { [key: string]: Json } = input !== null && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const readme = readReadme(rulesDir);
+  const given = inputs(input);
 
-  const fallback = /`taxYear`[^\n]*\(default is "(\d{4}\/\d{2})"\)/.exec(readme)?.[1];
-  if (!fallback) throw new Error("library-readme.md no longer states the default taxYear");
+  const fallback = defaultYear(readme);
   const defaults = [/^`country` is an optional input.*default is.*$/m, /^.*`taxYear` is an optional input.*default is.*$/m].map(
     (paragraph) => {
       const found = paragraph.exec(readme)?.[0].trimEnd();

@@ -77,7 +77,12 @@ export function writeReport(
   for (const { targetId, angle, tries } of coverage(state.map)) {
     if (!tries) untried.set(targetId, [...(untried.get(targetId) ?? []), angle]);
   }
+  const unheld = Object.entries(state.unheld ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  const unheldTotal = unheld.reduce((sum, [, count]) => sum + count, 0);
   const notChecked = [
+    ...(unheldTotal
+      ? [`- ${unheldTotal} suggested or boundary cases left out, no rules held: ${unheld.map(([what, n]) => `${what}: ${n}`).join("; ")}`]
+      : []),
     ...[...untried].map(([targetId, angles]) => `- never tried: ${targetId}, angles ${angles.join(", ")}`),
     ...gaps.slice(0, MAX_GAPS).map((r) => `${head(r)}: no written rule found, ${quoted(r.reason)}`),
     ...(gaps.length > MAX_GAPS ? [`- and ${gaps.length - MAX_GAPS} more with no written rule`] : []),

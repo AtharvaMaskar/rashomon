@@ -164,6 +164,27 @@ test("a failed witness call without usage is guessed at, unless the API refused 
   assert.deepEqual(await cost(Object.assign(new Error("refused"), { status: 401 })), []);
 });
 
+test("an answer without a found quote is asked for once more, and both calls are priced", async () => {
+  const usage = { inputTokens: 1_000_000, outputTokens: 0 };
+  for (const second of [reply, { ...reply, quote: "" }]) {
+    const replies = [{ ...reply, quote: "not written anywhere" }, second, reply];
+    let calls = 0;
+    const providers = WITNESSES.map(({ id }) =>
+      functionModel({ id, respond: () => ({ content: JSON.stringify(replies[calls++]), usage }) }),
+    );
+    const seen: Cost[] = [];
+    const ask = createWitnesses({ apiKey: "unused", providers, onCost: (cost) => seen.push(cost) });
+    const answer = await ask(0, request);
+    assert.equal(answer.status, second === reply ? "answer" : "not-enough-information");
+    assert.equal(calls, 2);
+    assert.equal(seen.length, 2);
+    const [first, again] = providers[0]!.requests.map((r) => JSON.stringify(r.messages));
+    assert.doesNotMatch(first!, /Your last reply/);
+    assert.match(again!, /Your last reply had no quote found word for word/);
+    assert.doesNotMatch(again!, /not written anywhere/);
+  }
+});
+
 test("ask runs one tool-less witness per index; two against one is split", async () => {
   const providers = WITNESSES.map(({ id }, i) =>
     functionModel({ id, respond: () => JSON.stringify({ ...reply, valueJson: i === 2 ? "25" : "20" }) }),

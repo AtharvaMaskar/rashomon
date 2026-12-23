@@ -224,6 +224,33 @@ test("the report groups untried squares, shortens rule gaps and names the models
   assert.match(report(), /claude-opus-5-6, claude-sonnet-5-6, claude-fable-5-2/);
 });
 
+test("cases without held rules are neither queued nor run, and are logged and counted", async (t) => {
+  const { root, events, report } = setup(t);
+  const { deps } = fakeDeps();
+  const rules: string[] = [];
+  const state = await runNight(makeConfig(root), {
+    ...deps,
+    targets: TARGETS.map((target) => ({
+      ...target,
+      params: { ...target.params, taxYear: { kind: "choice" as const, values: ["2022/23", "2025/26"] } },
+      base: { income: 50, taxYear: "2025/26" },
+    })),
+    hasRules: (_target, input) => (input as { taxYear?: string }).taxYear !== "2022/23",
+    scout: async (args) => (rules.push(args.rules), [{ input: { income: 7, taxYear: "2022/23" }, reason: "old" }]),
+    runCase: async (args) => {
+      assert.notEqual((args.input as { taxYear?: string }).taxYear, "2022/23");
+      return deps.runCase(args);
+    },
+  });
+  assert.ok(state.results.every((r) => r.origin.source === "boundary"));
+  assert.match(rules[0]!, /tax years: 2025\/26\.$/);
+  const left = events("no rules held");
+  assert.ok(left.some((e) => e.team === "team-1" && e.year === "2022/23" && e.country === "England/NI/Wales"));
+  assert.ok(left.some((e) => e.team === "boundary"));
+  assert.equal(Object.values(state.unheld!).reduce((a, b) => a + b), left.length);
+  assert.match(report(), new RegExp(`## Not checked\\n- ${left.length} suggested or boundary cases left out, no rules held: \\w+ 2022/23: \\d`));
+});
+
 test("an error outside a case does not end the night", async (t) => {
   const { root, events } = setup(t);
   const { deps } = fakeDeps({
