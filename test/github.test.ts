@@ -7,7 +7,7 @@ const repo = "me/fork";
 const pr = { number: 7, state: "OPEN", url: "https://github.com/me/fork/pull/7" };
 const reply = (stdout = "", code = 0): ExecResult => ({ code, stdout, stderr: "", timedOut: false });
 const open = (run: Exec, more = {}) =>
-  openPrOnce({ repo, allowedRepo: repo, workdir: "/work", branch: "rashomon/a", title: "t", body: "b", run, ...more });
+  openPrOnce({ repo, allowedRepo: repo, workdir: "/work", branch: "rashomon/a", title: "t", body: "b", files: ["src/a.test.ts"], run, ...more });
 
 function fake(answer: (line: string) => ExecResult) {
   const lines: string[] = [];
@@ -24,20 +24,20 @@ test("an existing PR means no push and no create", async () => {
   assert.equal(lines.length, 1);
 });
 
-test("a new PR commits only test files and stays in the fork", async () => {
+test("a new PR commits only the caller's files and stays in the fork", async () => {
   let created = false;
   const { run, lines } = fake((line) => {
     if (line.startsWith("gh pr list")) return reply(JSON.stringify(created ? [pr] : []));
     if (line.startsWith("gh pr create")) created = true;
     if (line.includes("remote get-url")) return reply("https://github.com/me/fork.git\n");
     if (line.includes("--abbrev-ref")) return reply("rashomon/a\n");
-    if (line.startsWith("git status")) return reply("?? src/a.test.ts\0 M src/tax.ts\0");
+    if (line.startsWith("git status")) return reply("?? src/a.test.ts\0 M src/tax.ts\0?? src/b.test.ts\0");
     return reply();
   });
   assert.deepEqual(await open(run), pr);
   assert.ok(lines.includes("git --literal-pathspecs commit -m t -- src/a.test.ts"));
   assert.ok(lines.some((line) => line.startsWith("gh pr create --repo me/fork --base main")));
-  assert.ok(!lines.some((line) => line.includes("--force") || line.includes("tax.ts")));
+  assert.ok(!lines.some((line) => line.includes("--force") || line.includes("tax.ts") || line.includes("b.test.ts")));
 });
 
 test("an origin that is another repository is never pushed to", async () => {

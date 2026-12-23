@@ -37,9 +37,10 @@ export async function openPrOnce({
   branch,
   title,
   body,
+  files,
   allowedRepo,
   run = exec,
-}: Guard & { repo: string; workdir: string; branch: string; title: string; body: string }): Promise<Pr> {
+}: Guard & { repo: string; workdir: string; branch: string; title: string; body: string; files: string[] }): Promise<Pr> {
   checkRepo(repo, allowedRepo);
   if (!/^\w[\w./-]*$/.test(branch) || branch === "main") throw new Error("branch name is not allowed");
   const existing = await findPr(repo, branch, { allowedRepo, run });
@@ -54,10 +55,11 @@ export async function openPrOnce({
     // the branch may already exist from an earlier attempt
     if ((await call(run, "git", ["checkout", branch], workdir)).code !== 0) await git("checkout", "-b", branch);
   }
-  const tests = (await changes(workdir, run)).map((change) => change.path).filter((path) => path.endsWith(".test.ts"));
-  if (tests.length) {
-    await git("--literal-pathspecs", "add", "--", ...tests);
-    await git("--literal-pathspecs", "commit", "-m", title, "--", ...tests);
+  // only the caller's files, and only those still uncommitted after an earlier attempt
+  const pending = (await changes(workdir, run)).map((change) => change.path).filter((path) => files.includes(path));
+  if (pending.length) {
+    await git("--literal-pathspecs", "add", "--", ...pending);
+    await git("--literal-pathspecs", "commit", "-m", title, "--", ...pending);
   }
   await git("push", "origin", `refs/heads/${branch}:refs/heads/${branch}`);
 
