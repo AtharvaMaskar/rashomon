@@ -8,8 +8,8 @@ import {
   type ModelProvider,
 } from "@future-agi/omega-core";
 import { getPath, isObject } from "./boundaries.ts";
-import type { Angle } from "./map.ts";
-import type { TargetFn } from "./targets/hmrc.ts";
+import { ANGLES, type Angle, type Square } from "./map.ts";
+import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
 
 const ANGLE_TEXT: Record<Angle, string> = {
@@ -82,9 +82,16 @@ export function checkSuggestion(target: TargetFn, input: unknown): { ok: true; i
   return { ok: true, input };
 }
 
-const output = jsonObjectOutput<{ suggestions: Suggestion[] }>({
+const fields = {
   suggestions: { type: "array", items: jsonObjectSchema({ input: { type: "object" }, reason: "string" }) },
-});
+} as const;
+type Reply = { suggestions: Suggestion[]; next?: { targetId: string; angle: string } };
+const output = jsonObjectOutput<Reply>(fields);
+// Used when `shared` is given: the scout may also say where it wants to look next.
+const outputWithNext = jsonObjectOutput<Reply>(
+  { ...fields, next: jsonObjectSchema({ targetId: "string", angle: "string" }) },
+  { required: ["suggestions"] },
+);
 
 export function createScout({
   apiKey,
@@ -114,9 +121,19 @@ export function createScout({
 
   return async function suggest({
     onInvalid,
+    onNext,
     ...args
-  }: ScoutArgs & { onInvalid?: (bad: { input: Json; reason: string; why: string }) => void }): Promise<Suggestion[]> {
-    const { value } = await app.runJson(buildScoutPrompt(args), { output });
+  }: ScoutArgs & {
+    onInvalid?: (bad: { input: Json; reason: string; why: string }) => void;
+    /** Called only when `shared` is given and the reply names a known function and angle. */
+    onNext?: (next: Square) => void;
+  }): Promise<Suggestion[]> {
+    const wanted = args.shared === undefined ? output : outputWithNext;
+    const { value } = await app.runJson(buildScoutPrompt(args), { output: wanted });
+    const { targetId, angle } = (args.shared !== undefined && value.next) || {};
+    if (HMRC.some((t) => t.id === targetId) && (ANGLES as readonly unknown[]).includes(angle)) {
+      onNext?.({ targetId: targetId!, angle: angle as Angle });
+    }
     const valid: Suggestion[] = [];
     for (const { input, reason } of value.suggestions.slice(0, 5)) {
       const checked = checkSuggestion(args.target, input);
