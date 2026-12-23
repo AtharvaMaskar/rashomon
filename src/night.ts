@@ -11,6 +11,7 @@ import { log, type LogEntry } from "./log.ts";
 import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type MapState } from "./map.ts";
 import { writeReport } from "./report.ts";
 import { rulesFor } from "./rule-library.ts";
+import { loadRun } from "./runs.ts";
 import { checkSuggestion, createScout, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
 import { missedLines, newSurvey, restore, surveyStep, type SurveyState } from "./survey.ts";
@@ -144,6 +145,11 @@ function shuffle<T>(items: T[], seed: number): T[] {
     [items[i], items[j]] = [items[j]!, items[i]!];
   }
   return items;
+}
+
+/** The message with every key replaced, for the log. */
+export function redacted(message: string, keys: string[]): string {
+  return keys.reduce((text, key) => (key ? text.replaceAll(key, "[key]") : text), message);
 }
 
 export function parseConfig(raw: unknown): Config {
@@ -451,20 +457,28 @@ export async function runNight(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Read before the keys, and outside the catch below: an error here may be shown in full.
+  const { values } = parseArgs({ options: { run: { type: "string" } } });
+  const config = parseConfig(loadRun(values.run).config);
   // Taken out of the environment before anything is spawned.
   const { ANTHROPIC_API_KEY: anthropicKey = "", SONARQUBE_API_KEY: sonarToken = "" } = process.env;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.SONARQUBE_API_KEY;
+  if (!anthropicKey) {
+    console.error("ANTHROPIC_API_KEY is not set");
+    process.exit(1);
+  }
+  if (config.publish && !sonarToken) {
+    console.error("SONARQUBE_API_KEY is not set");
+    process.exit(1);
+  }
   try {
-    const { values } = parseArgs({ options: { config: { type: "string" } } });
-    if (!values.config) throw new Error("usage: node src/night.ts --config <night.json>");
-    const config = parseConfig(JSON.parse(readFileSync(values.config, "utf8")));
-    if (!anthropicKey) throw new Error("ANTHROPIC_API_KEY is not set");
-    if (config.publish && !sonarToken) throw new Error("SONARQUBE_API_KEY is not set");
     await runNight(config, {}, { anthropicKey, sonarToken });
     process.exit(0);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(`the night failed (${error instanceof Error ? error.name : "error"}); see the run's log`);
+    const reason = redacted(error instanceof Error ? error.message : String(error), [anthropicKey, sonarToken]);
+    log(config.logFile, { event: "night failed", reason });
     process.exit(1);
   }
 }

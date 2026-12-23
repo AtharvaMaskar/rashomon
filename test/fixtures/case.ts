@@ -27,6 +27,9 @@ Tax is one fifth of income.
 For example, an income of 12345 gives 2469.
 `;
 
+// only the system's own folders, never the PATH of the environment
+const env = { ...process.env, PATH: "/usr/bin:/bin" };
+
 export function makeTarget(root: string): Target {
   const dir = join(root, "target");
   mkdirSync(join(dir, "src"), { recursive: true });
@@ -35,7 +38,7 @@ export function makeTarget(root: string): Target {
   writeFileSync(join(dir, ".gitignore"), "node_modules/\n");
   writeFileSync(join(dir, "src/tax.ts"), SOURCE);
   writeFileSync(join(dir, "RULES.md"), RULES);
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, env, encoding: "utf8" }).trim();
   git("init", "-q");
   git("config", "user.name", "Test");
   git("config", "user.email", "test@users.noreply.github.com");
@@ -117,7 +120,7 @@ export function fakes(root: string, hang?: string): Deps {
     waitForChecks: async () => ({ status: "passed" }),
     openPrOnce: async ({ workdir, files, title }) => {
       if (!effects(root).includes("pr created")) {
-        const git = (...args: string[]) => execFileSync("git", args, { cwd: workdir });
+        const git = (...args: string[]) => execFileSync("git", args, { cwd: workdir, env });
         git("add", "--", ...files);
         git("-c", "commit.gpgsign=false", "commit", "-q", "-m", title);
         writeFileSync(join(root, "head"), String(git("rev-parse", "HEAD")).trim());
@@ -144,7 +147,9 @@ export const options = (root: string, target: Target) => ({
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [root, hang] = process.argv.slice(2) as [string, string];
+  // started in the case's folder, so no path comes from an argument
+  const root = process.cwd();
+  const hang = process.argv[2]!;
   const target = JSON.parse(readFileSync(join(root, "target.json"), "utf8"));
   await runCase({ ...options(root, target), deps: fakes(root, hang) });
 }

@@ -3,6 +3,20 @@ import type { Excerpt, Json, RunResult } from "./types.ts";
 
 type Heading = { level: number; title: string; start: number };
 
+const blank = (char: string | undefined) => char === " " || char === "\t";
+
+/** The text without trailing space and closing "#"s, or null if it holds a line break. By hand: a regex backtracks. */
+function headingTitle(rest: string): string | null {
+  const title = rest.trimEnd();
+  if (/[\r\u2028\u2029]/.test(title)) return null;
+  let end = title.length;
+  while (title[end - 1] === "#") end--;
+  // "#"s are closing ones only after a space
+  if (end === title.length || !blank(title[end - 1])) return title;
+  while (blank(title[end - 1])) end--;
+  return title.slice(0, end);
+}
+
 // ponytail: only "#" headings; underlined (setext) headings are read as body text.
 export function headings(markdown: string): Heading[] {
   const found: Heading[] = [];
@@ -15,8 +29,9 @@ export function headings(markdown: string): Heading[] {
     } else if (marker) {
       fence = marker[1]!;
     } else {
-      const heading = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?\s*$/.exec(line);
-      if (heading) found.push({ level: heading[1]!.length, title: heading[2]!, start });
+      const heading = /^ {0,3}(#{1,6})[ \t]+/.exec(line);
+      const title = heading && headingTitle(line.slice(heading[0].length));
+      if (heading && title !== null) found.push({ level: heading[1]!.length, title, start });
     }
     start += line.length + 1;
   }

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
-export const double = ({ n }) => ({ doubled: n * 2, nan: NaN, inf: Infinity, missing: [undefined] });
+export const double = ({ n }) => ({ doubled: n * 2, nan: Number.NaN, inf: Infinity, missing: [undefined] });
 
 export function nothing() {}
 
@@ -11,7 +11,8 @@ export function fail() {
 }
 
 export function loop() {
-  for (;;);
+  // blocks the thread for ever, as a runaway function would: nothing ever wakes it
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 }
 
 export function big({ length }) {

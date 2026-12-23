@@ -5,7 +5,8 @@ function canonical(value: Json): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   const entries = Object.keys(value)
-    .sort()
+    // by code unit, so every machine gives the same ID; keys never repeat
+    .sort((a, b) => (a < b ? -1 : 1))
     .map((key) => `${JSON.stringify(key)}:${canonical(value[key]!)}`);
   return `{${entries.join(",")}}`;
 }

@@ -13,6 +13,11 @@ test("returns 12 hex characters", () => {
   assert.match(caseId(base), /^[0-9a-f]{12}$/);
 });
 
+test("the ID of a known case stays the same", () => {
+  const input = { b: 1, a: 2, B: 3, _: 4, "é": 5, z: { y: [1], x: null }, "10": 1, "9": 2 };
+  assert.equal(caseId({ ...base, input }), "59f2a335048c");
+});
+
 test("key order does not change the ID", () => {
   const reordered = {
     field: "total",

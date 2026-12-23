@@ -25,7 +25,11 @@ function setup(t: TestContext) {
 test("a night killed in a case restarts, finishes that case and counts it once", { timeout: 60_000 }, async (t) => {
   const { root, logFile, stop, events, until } = setup(t);
   const script = fileURLToPath(new URL("./fixtures/night.ts", import.meta.url));
-  const watching = watch({ script, args: [root], logFile, signal: stop.signal, restartMs: 50 });
+  // the child works in the folder it inherits
+  const before = process.cwd();
+  process.chdir(root);
+  t.after(() => process.chdir(before));
+  const watching = watch({ script, args: [], logFile, signal: stop.signal, restartMs: 50 });
   const effects = () => {
     try {
       return readFileSync(join(root, "effects"), "utf8").trim().split("\n");

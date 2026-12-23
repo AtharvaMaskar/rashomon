@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { isObject } from "./boundaries.ts";
 import { ANGLES, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState, type Square } from "./map.ts";
 import { loadExcerpts } from "./rules.ts";
+import { loadRun } from "./runs.ts";
 import { createScout } from "./scout.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
@@ -22,6 +23,11 @@ const NAMES: Record<Swarm, string> = {
 const TEAMS = ["red", "green", "blue"];
 const CALLS = 20;
 const RUNS = 3;
+/** What `--test` runs: the designs and the folder under runs/ that holds its records. */
+export const TESTS: Record<string, { designs: Swarm[]; folder: string }> = {
+  "1": { designs: FIRST_TEST, folder: "basin-comparison" },
+  "2": { designs: ["guided", "together"], folder: "swarm-comparison-2" },
+};
 const WAITS = [5_000, 20_000];
 
 export type Scout = ReturnType<typeof createScout>;
@@ -312,25 +318,12 @@ export function rulesFor(target: TargetFn): string {
 }
 
 async function main() {
-  const { values } = parseArgs({
-    options: {
-      "target-src": { type: "string" },
-      out: { type: "string" },
-      calls: { type: "string" },
-      runs: { type: "string" },
-      designs: { type: "string" },
-    },
-  });
-  const designs = (values.designs?.split(",") ?? FIRST_TEST) as Swarm[];
-  const src = values["target-src"];
-  const calls = Number(values.calls ?? CALLS);
-  const runs = Number(values.runs ?? RUNS);
-  const twoDesigns = designs.length === 2 && designs[0] !== designs[1] && designs.every((d) => SWARMS.includes(d));
-  if (!src || !values.out || !twoDesigns || ![calls, runs].every((n) => Number.isInteger(n) && n > 0)) {
-    throw new Error(
-      `usage: node src/basin-run.ts --target-src <folder> --out <folder> [--calls n] [--runs n] [--designs a,b of ${SWARMS.join("|")}]`,
-    );
-  }
+  const { values } = parseArgs({ options: { test: { type: "string" }, run: { type: "string" } } });
+  const chosen = values.test === "1" || values.test === "2" ? TESTS[values.test] : undefined;
+  if (!chosen || !values.run) throw new Error("usage: node src/basin-run.ts --test <1|2> --run <name>");
+  const src = (loadRun(values.run).config as { targetSrcDir?: unknown } | null)?.targetSrcDir;
+  if (typeof src !== "string" || !src) throw new Error("config: targetSrcDir must be a non-empty string");
+  const out = fileURLToPath(new URL(`../runs/${chosen.folder}`, import.meta.url));
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   // The folder may be the package (holding src/) or src/ itself. Read all files before spending any call.
@@ -341,15 +334,13 @@ async function main() {
     }),
   );
   const summary = await basinRun({
-    out: values.out,
+    out,
     suggest: createScout({ apiKey }),
     code: (target) => sources.get(target.sourceFile)!,
     rules: rulesFor,
-    calls,
-    runs,
-    designs,
+    designs: chosen.designs,
   });
-  console.log(`${summary.status}: wrote ${join(values.out, "summary.md")}`);
+  console.log(`${summary.status}: wrote ${join(out, "summary.md")}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
