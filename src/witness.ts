@@ -7,7 +7,7 @@ import {
   type ModelUsage,
 } from "@future-agi/omega-core";
 import type { Cost } from "./tirion.ts";
-import type { Json, WitnessAnswer, WitnessRequest } from "./types.ts";
+import type { Excerpt, Json, WitnessAnswer, WitnessRequest } from "./types.ts";
 
 export const WITNESSES = [
   { id: "anthropic:opus", model: "claude-opus-5-6" },
@@ -37,14 +37,14 @@ const INSTRUCTIONS = `You are a witness. From the written rules alone, work out 
 Reply fields:
 - status: "answer" or "not-enough-information".
 - valueJson: the field's value written as JSON (a string value keeps its double quotes); "" without an answer.
-- excerpt: the number of the excerpt you quoted; 0 without an answer.
+- excerpt: the number of the excerpt you quoted, numbered from 1 as shown; 0 without an answer.
 - quote: the exact words; "" without an answer.
 - reason: one or two sentences.`;
 
 const output = jsonObjectOutput({
   status: { type: "string", enum: ["answer", "not-enough-information"] },
   valueJson: "string",
-  excerpt: "integer",
+  excerpt: { type: "integer", description: "Number of the quoted excerpt, numbered from 1; 0 without an answer." },
   quote: "string",
   reason: "string",
 });
@@ -72,10 +72,12 @@ export function parseAnswer(raw: unknown, request: WitnessRequest, model: string
   const why = typeof reason === "string" ? reason : "";
   if (status === "not-enough-information") return none(why);
   if (status !== "answer") return none("reply has no valid status");
-  const cited = typeof excerpt === "number" ? request.excerpts[excerpt - 1] : undefined;
-  if (!cited) return none(`cited excerpt ${String(excerpt)} does not exist`);
   if (typeof quote !== "string" || squash(quote) === "") return none("quote is empty");
-  if (!squash(cited.text).includes(squash(quote))) return none(`quote is not in excerpt ${excerpt}: ${quote}`);
+  const holds = (e: Excerpt) => squash(e.text).includes(squash(quote));
+  // Witnesses sometimes miscount: the quote decides which excerpt they meant.
+  const cited = typeof excerpt === "number" ? request.excerpts[excerpt - 1] : undefined;
+  const found = cited && holds(cited) ? (excerpt as number) : request.excerpts.findIndex(holds) + 1;
+  if (!found) return none(`quote is in no excerpt (cited ${String(excerpt)}): ${quote}`);
   let value: Json;
   try {
     value = JSON.parse(String(valueJson), (_key, v) => {
@@ -85,7 +87,7 @@ export function parseAnswer(raw: unknown, request: WitnessRequest, model: string
   } catch {
     return none(`value is not valid JSON: ${String(valueJson)}`);
   }
-  return { model, status: "answer", value, excerpt: excerpt as number, quote, reason: why };
+  return { model, status: "answer", value, excerpt: found, quote, reason: why };
 }
 
 /**

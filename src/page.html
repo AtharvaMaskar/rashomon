@@ -443,10 +443,10 @@ function markdown(source) {
   const starts = (line) => /^(#{1,6}\s|\s*\||```)/.test(line) || item.test(line);
   for (let i = 0; i < lines.length; ) {
     const line = lines[i];
-    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    const heading = line.match(/^(#{1,6})\s(.*)$/);
     if (!line.trim()) i++;
     else if (heading) {
-      out.push(el(`h${Math.min(heading[1].length, 4)}`, null, inline(heading[2])));
+      out.push(el(`h${Math.min(heading[1].length, 4)}`, null, inline(heading[2].trimStart())));
       i++;
     } else if (line.startsWith("```")) {
       const code = [];

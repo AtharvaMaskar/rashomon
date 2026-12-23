@@ -27,20 +27,49 @@ const employers = ({ year }: Case, ...wanted: (string | undefined)[]): Pick[] =>
 
 const TAPER: Pick = ["income-tax-rates.md", "If you earn more than £100,000"];
 
-const nationalInsurance = (rates: string) => (c: Case) => employers(c, "Class 1 National Insurance thresholds", rates);
+// Years each current-and-past table has a whole column (or columns) for.
+const PAST = ["2023/24", "2024/25", "2025/26", "2026/27"];
+// ponytail: 2022/23 pension figures only; the NI page's 2022/23 columns are part years, so they are left out.
+const PENSION = ["2022/23", ...PAST];
 
-// Class 2, 3 and 4 and the pension allowance have no GOV.UK page here: the library README only.
+const past = ({ year }: Case, file: string, ...wanted: string[]): Pick[] =>
+  PAST.includes(year) ? [[file, ...wanted]] : [];
+const incomeTaxPast = (c: Case, ...wanted: string[]) => past(c, "income-tax-rates-current-and-past.md", ...wanted);
+const insurancePast = (c: Case, ...wanted: string[]) =>
+  past(c, "national-insurance-rates-current-and-past.md", ...wanted);
+
+const allowanceAndBands = (c: Case) =>
+  incomeTaxPast(
+    c,
+    "Personal Allowances",
+    ...(c.country === "Scotland" ? ["Scotland"] : c.country ? ["England, Northern Ireland and Wales"] : []),
+  );
+
+// The employers page wins; the other one has weekly and monthly thresholds but no annual ones.
+const nationalInsurance = (rates: string, pastRates: string) => (c: Case) =>
+  EMPLOYERS[c.year]
+    ? employers(c, "Class 1 National Insurance thresholds", rates)
+    : insurancePast(c, "1. Class 1 National Insurance thresholds", pastRates);
+
 const TABLE: Record<string, (c: Case) => Pick[]> = {
-  calculatePersonalAllowance: (c) => [TAPER, ...employers(c, c.country)],
+  calculatePersonalAllowance: (c) => [...allowanceAndBands(c), TAPER, ...employers(c, c.country)],
   calculateIncomeTax: (c) => [
+    ...allowanceAndBands(c),
     TAPER,
     ...employers(c, c.country),
     ...(c.year === CURRENT && c.country === "England and Northern Ireland"
       ? [["income-tax-rates.md", "Income Tax rates and bands"] satisfies Pick]
       : []),
   ],
-  calculateEmployeeNationalInsurance: nationalInsurance("Employee (primary) contribution rates"),
-  calculateEmployerNationalInsurance: nationalInsurance("Employer (secondary) contribution rates"),
+  calculateEmployeeNationalInsurance: nationalInsurance("Employee (primary) contribution rates", "2.2 Employee rates"),
+  calculateEmployerNationalInsurance: nationalInsurance("Employer (secondary) contribution rates", "2.1 Employer rates"),
+  calculateClass2NationalInsurance: (c) => insurancePast(c, "3.1 Class 2"),
+  calculateClass3NationalInsurance: (c) => insurancePast(c, "4. Class 3 National Insurance (voluntary)"),
+  calculateClass4NationalInsurance: (c) => insurancePast(c, "3.2 Class 4"),
+  calculatePensionAnnualAllowance: ({ year }) =>
+    PENSION.includes(year)
+      ? [["pension-schemes-rates.md", "Annual allowance", "Minimum reduced (or tapered) annual allowance"]]
+      : [],
   calculateStudentLoanRepayments: (c) => [
     ...employers(c, "Student loan and postgraduate loan recovery"),
     ...(c.year === CURRENT ? [["repaying-your-student-loan.md", "How much you repay"] satisfies Pick] : []),
@@ -57,6 +86,7 @@ const TABLE: Record<string, (c: Case) => Pick[]> = {
   calculateApprenticeshipLevy: (c) => employers(c, "Apprenticeship Levy"),
   // Dividend bands are UK-wide, so the input's country does not matter.
   calculateDividendTax: (c) => [
+    ...incomeTaxPast(c, "Personal Allowances", "Dividends", "England, Northern Ireland and Wales"),
     TAPER,
     ...employers(c, "England and Northern Ireland"),
     ...(c.year === CURRENT
@@ -73,6 +103,13 @@ export function rulesFor(target: TargetFn, input: Json, rulesDir: string = RULES
 
   const fallback = /`taxYear`[^\n]*\(default is "(\d{4}\/\d{2})"\)/.exec(readme)?.[1];
   if (!fallback) throw new Error("library-readme.md no longer states the default taxYear");
+  const defaults = [/^`country` is an optional input.*default is.*$/m, /^.*`taxYear` is an optional input.*default is.*$/m].map(
+    (paragraph) => {
+      const found = paragraph.exec(readme)?.[0].trimEnd();
+      if (!found) throw new Error(`library-readme.md no longer has the paragraph ${paragraph.source}`);
+      return found;
+    },
+  );
   const year = given.taxYear === undefined ? fallback : given.taxYear;
   const country =
     given.country === "Scotland"
@@ -92,5 +129,6 @@ export function rulesFor(target: TargetFn, input: Json, rulesDir: string = RULES
       return { source, heading, text };
     });
   });
-  return [...loadExcerpts(readme, "library README", target.fn), ...govUk];
+  const usage = { source: "library README", heading: "Usage", text: defaults.join("\n\n") };
+  return [...loadExcerpts(readme, "library README", target.fn), usage, ...govUk];
 }

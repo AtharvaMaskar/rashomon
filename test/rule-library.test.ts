@@ -61,6 +61,74 @@ test("without a taxYear the library's default year is used", () => {
   );
 });
 
+test("every case gets the library's default country and taxYear", () => {
+  for (const t of HMRC) {
+    const usage = rulesFor(t, t.base).filter((e) => e.heading === "Usage");
+    assert.equal(usage.length, 1, t.id);
+    assert.equal(usage[0]!.source, "library README");
+    assert.match(usage[0]!.text, /default is `"England\/NI\/Wales"`[\s\S]*default is "2026\/27"/);
+  }
+});
+
+test("a missing default paragraph throws", (t) => {
+  const copy = mkdtempSync(join(tmpdir(), "rules-"));
+  t.after(() => rmSync(copy, { recursive: true, force: true }));
+  cpSync(dir, copy, { recursive: true });
+  const file = join(copy, "library-readme.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("`country` is an optional input", "`country` is optional"));
+  assert.throws(() => rulesFor(HMRC[0]!, HMRC[0]!.base, copy), /no longer has the paragraph/);
+});
+
+test("no case is given 20000 characters of excerpts", () => {
+  for (const t of HMRC) {
+    for (const taxYear of ["2022/23", "2023/24", "2024/25", "2025/26", "2026/27"]) {
+      for (const country of ["England/NI/Wales", "Scotland"]) {
+        const size = rulesFor(t, { ...t.base, taxYear, country }).reduce((n, e) => n + e.text.length, 0);
+        assert.ok(size < 20000, `${t.id} ${taxYear} ${country}: ${size}`);
+      }
+    }
+  }
+});
+
+// Which excerpts of the current-and-past and pension pages each function gets in each year.
+test("the multi-year pages are given for the years they state, with that year's column", () => {
+  const past = ["2023/24", "2024/25", "2025/26", "2026/27"];
+  const bands = ["Personal Allowances", "England, Northern Ireland and Wales"];
+  const pension = ["Annual allowance", "Minimum reduced (or tapered) annual allowance"];
+  const thresholds = "1. Class 1 National Insurance thresholds";
+  const expected: [fn: string, years: string[], headings: string[]][] = [
+    ["calculatePersonalAllowance", past, bands],
+    ["calculateIncomeTax", past, bands],
+    ["calculateDividendTax", past, ["Dividends", "England, Northern Ireland and Wales"]],
+    ["calculateEmployeeNationalInsurance", ["2023/24"], [thresholds, "2.2 Employee rates"]],
+    ["calculateEmployerNationalInsurance", ["2023/24"], [thresholds, "2.1 Employer rates"]],
+    ["calculateClass2NationalInsurance", past, ["3.1 Class 2"]],
+    ["calculateClass3NationalInsurance", past, ["4. Class 3 National Insurance (voluntary)"]],
+    ["calculateClass4NationalInsurance", past, ["3.2 Class 4"]],
+    ["calculatePensionAnnualAllowance", ["2022/23", ...past], pension],
+    ["calculateStudentLoanRepayments", [], []],
+    ["calculateCorporationTax", [], []],
+    ["calculateApprenticeshipLevy", [], []],
+  ];
+  for (const [id, years, headings] of expected) {
+    for (const taxYear of ["2022/23", ...past]) {
+      const found = govUk(id, { ...target(id).base, taxYear } as { [key: string]: string }).filter((e) =>
+        /current-and-past|pension-schemes|national-insurance-contributions/.test(e.source),
+      );
+      assert.deepEqual(found.map((e) => e.heading), years.includes(taxYear) ? headings : [], `${id} ${taxYear}`);
+      const label = `${taxYear.slice(0, 4)} to 20${taxYear.slice(5)}`;
+      // the 2023/24 employee rates are two part-year columns
+      const column =
+        taxYear === "2023/24" && id === "calculateEmployeeNationalInsurance"
+          ? /From 6 April 2023 to 5 January 2024|2023 to 2024/
+          : new RegExp(label);
+      for (const e of found) assert.match(e.text, column, `${id} ${taxYear}: ${e.heading}`);
+    }
+  }
+  const scots = govUk("calculateIncomeTax", { taxYear: "2023/24", country: "Scotland", taxableAnnualIncome: 1 });
+  assert.ok(scots.some((e) => e.heading === "Scotland" && e.text.includes("2023 to 2024")));
+});
+
 test("a heading gone from a file throws", (t) => {
   const copy = mkdtempSync(join(tmpdir(), "rules-"));
   t.after(() => rmSync(copy, { recursive: true, force: true }));

@@ -33,12 +33,23 @@ test("parseAnswer accepts a real quote across whitespace", () => {
   });
 });
 
+test("a wrong excerpt number with a correct quote points to the excerpt holding it", () => {
+  const other = { source: "README.md", heading: "Other", text: "Nothing here." };
+  const two = { ...request, excerpts: [other, ...request.excerpts, ...request.excerpts] };
+  const cited = (excerpt: number) => {
+    const answer = parseAnswer({ ...reply, excerpt }, two, "m");
+    return answer.status === "answer" ? answer.excerpt : answer.status;
+  };
+  // a right number is kept even when an earlier excerpt holds the quote too
+  assert.equal(cited(3), 3);
+  for (const wrong of [0, 1, 9]) assert.equal(cited(wrong), 2);
+});
+
 test("parseAnswer rejects what it cannot verify", () => {
   const bad = [
     { ...reply, quote: "Tax is 25% of income." },
     { ...reply, quote: "  " },
-    { ...reply, excerpt: 2 },
-    { ...reply, excerpt: 0 },
+    { ...reply, excerpt: 2, quote: "Tax is 25% of income." },
     { ...reply, valueJson: "twenty" },
     { ...reply, valueJson: "1e999" },
     { ...reply, status: "sure" },
