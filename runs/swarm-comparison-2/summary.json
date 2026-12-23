@@ -1,0 +1,93 @@
+{
+  "callsPerRun": 20,
+  "runsPerSwarm": 3,
+  "status": "complete",
+  "swarms": {
+    "guided": {
+      "mean": {
+        "calls": 20,
+        "valid": 86,
+        "regions": 83.66666666666667,
+        "squares": 20,
+        "repeatShare": 0.026871707104265244,
+        "topFunctionShare": 0.10000000000000002,
+        "functions": 15
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 84,
+          "regions": 83,
+          "squares": 20,
+          "repeatShare": 0.011904761904761904,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 86,
+          "regions": 84,
+          "squares": 20,
+          "repeatShare": 0.023255813953488372,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 88,
+          "regions": 84,
+          "squares": 20,
+          "repeatShare": 0.045454545454545456,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        }
+      ]
+    },
+    "together": {
+      "mean": {
+        "calls": 20,
+        "valid": 92,
+        "regions": 90.33333333333333,
+        "squares": 20,
+        "repeatShare": 0.018156613528282534,
+        "topFunctionShare": 0.15,
+        "functions": 13
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 93,
+          "regions": 92,
+          "squares": 20,
+          "repeatShare": 0.010752688172043012,
+          "topFunctionShare": 0.15,
+          "functions": 13
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 91,
+          "regions": 89,
+          "squares": 20,
+          "repeatShare": 0.02197802197802198,
+          "topFunctionShare": 0.15,
+          "functions": 13
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 92,
+          "regions": 90,
+          "squares": 20,
+          "repeatShare": 0.021739130434782608,
+          "topFunctionShare": 0.15,
+          "functions": 13
+        }
+      ]
+    }
+  }
+}
