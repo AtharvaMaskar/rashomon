@@ -1,4 +1,7 @@
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { exec, type Exec } from "./exec.ts";
+import { loadRun } from "./runs.ts";
 import { changes, GIT_SAFE, pickEnv } from "./tirion.ts";
 
 export type Pr = { number: number; state: string; url: string };
@@ -8,9 +11,26 @@ function checkRepo(repo: string, allowedRepo: string): void {
   if (repo !== allowedRepo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("repository is not allowed");
 }
 
-function call(run: Exec, command: "git" | "gh", args: string[], cwd: string) {
+let token = "";
+/** A token that reaches only the repositories in use; "" leaves the computer's own login. */
+export const useGithubToken = (value: string): void => void (token = value);
+
+// empty first: no helper from any configuration file is asked or told
+const CREDENTIAL = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"];
+
+async function call(run: Exec, command: "git" | "gh", args: string[], cwd: string) {
   const env = pickEnv("PATH", "HOME", "TMPDIR", "LANG", "XDG_CONFIG_HOME", "SSH_AUTH_SOCK", "GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN");
-  return run(command, command === "git" ? [...GIT_SAFE, ...args] : args, { cwd, env, timeoutMs: 120_000 });
+  // only gh and the push talk to GitHub; no other child gets the token
+  const keyed = token !== "" && (command === "gh" || args[0] === "push");
+  if (token) {
+    delete env.GH_TOKEN;
+    delete env.GITHUB_TOKEN;
+  }
+  if (keyed) Object.assign(env, { GH_TOKEN: token, GIT_TERMINAL_PROMPT: "0" });
+  const full = command === "git" ? [...GIT_SAFE, ...(keyed ? CREDENTIAL : []), ...args] : args;
+  const result = await run(command, full, { cwd, env, timeoutMs: 120_000 });
+  const hidden = (text: string) => (token ? text.replaceAll(token, "[key]") : text);
+  return { ...result, stdout: hidden(result.stdout), stderr: hidden(result.stderr) };
 }
 
 async function must(run: Exec, command: "git" | "gh", args: string[], cwd: string): Promise<string> {
@@ -50,6 +70,8 @@ export async function openPrOnce({
   const origin = (await git("remote", "get-url", "--push", "origin")).trim();
   const slug = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)(.+?)(?:\.git)?\/?$/.exec(origin)?.[1];
   if (slug !== repo) throw new Error("origin does not point at the allowed repository");
+  // over ssh the computer's own key would be used instead of the token
+  if (token && !origin.startsWith("https://")) throw new Error("with a token, origin must be an https address");
 
   if ((await git("rev-parse", "--abbrev-ref", "HEAD")).trim() !== branch) {
     // the branch may already exist from an earlier attempt
@@ -72,6 +94,38 @@ export async function openPrOnce({
   const pr = await findPr(repo, branch, { allowedRepo, run });
   if (!pr) throw new Error(`no pull request after gh pr create: ${created.stderr.slice(0, 500)}`);
   return pr;
+}
+
+/** What the login can read; writes nothing. */
+export async function checkAccess(repo: string, run: Exec = exec): Promise<{ ok: boolean; lines: string[] }> {
+  checkRepo(repo, repo);
+  const lines: string[] = [];
+  let ok = true;
+  /** The answer of one gh command as JSON, or undefined with the failure noted. */
+  async function read(what: string, args: string[]): Promise<any> {
+    try {
+      const data: unknown = JSON.parse(await must(run, "gh", args, process.cwd()));
+      lines.push(`works: ${what}`);
+      return data;
+    } catch (error) {
+      ok = false;
+      lines.push(`does not work: ${what}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const found = await read("reading the repository", ["api", `repos/${repo}`]);
+  const list = await read("reading pull requests", ["pr", "list", "--repo", repo, "--state", "all", "--limit", "1", "--json", "number"]);
+  const number: unknown = list?.[0]?.number;
+  if (Number.isInteger(number)) {
+    await read(`reading the checks of pull request ${number}`, ["pr", "view", String(number), "--repo", repo, "--json", "statusCheckRollup"]);
+  } else if (list) lines.push("not tried: reading checks, as there is no pull request");
+  const permissions = Object.entries(found?.permissions ?? {}).filter(([, allowed]) => allowed === true).map(([name]) => name);
+  lines.push(
+    permissions.length
+      ? `permissions GitHub reports for the account (the token may allow less): ${permissions.join(", ")}`
+      : "permissions: none reported",
+    "not tried: pushing and opening a pull request, as this check writes nothing",
+  );
+  return { ok, lines };
 }
 
 export type PrFacts = {
@@ -185,4 +239,23 @@ export async function mergePr({
   const view = await call(run, "gh", ["pr", "view", String(number), "--repo", repo, "--json", "state"], process.cwd());
   if (view.code === 0 && JSON.parse(view.stdout)?.state === "MERGED") return;
   throw new Error(`gh pr merge failed: ${merged.stderr.slice(0, 500)}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    const { values } = parseArgs({ options: { check: { type: "boolean" }, run: { type: "string" } } });
+    if (!values.check) throw new Error("usage: node src/github.ts --check --run <name>");
+    const { RASHOMON_GITHUB_TOKEN: given = "" } = process.env;
+    delete process.env.RASHOMON_GITHUB_TOKEN;
+    useGithubToken(given);
+    console.log(given ? "using RASHOMON_GITHUB_TOKEN" : "RASHOMON_GITHUB_TOKEN is not set: using the computer's own GitHub login");
+    const repo = (loadRun(values.run).config as { target?: { repo?: unknown } } | null)?.target?.repo;
+    if (typeof repo !== "string") throw new Error("config: target.repo must be owner/name");
+    const { ok, lines } = await checkAccess(repo);
+    console.log(lines.join("\n"));
+    process.exitCode = ok ? 0 : 1;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

@@ -6,11 +6,14 @@ import { parseArgs } from "node:util";
 import { boundaryInputs, isObject } from "./boundaries.ts";
 import { caseId } from "./case-id.ts";
 import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
+import { isOdd } from "./compare.ts";
+import { useGithubToken } from "./github.ts";
 import { log, type LogEntry } from "./log.ts";
 import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState } from "./map.ts";
 import { tally, writeReport } from "./report.ts";
 import { hasRules, rulesFor, yearAndCountry } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
+import { runTarget } from "./run-target.ts";
 import { checkSuggestion, createScout, SCOUT_MODEL, UNKNOWN_USD, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
 import { missedLines, newSurvey, restore, surveyStep, type SurveyState } from "./survey.ts";
@@ -30,6 +33,8 @@ export type Config = {
   /** A separate built copy of the target that only the survey changes. */
   surveyDir: string;
   seed: number;
+  /** Files changed on main in the day before the commit, as connect.ts saved them. */
+  changedFiles?: string[];
 };
 
 export type RunCase = typeof runCase;
@@ -40,6 +45,7 @@ export type NightDeps = {
     args: ScoutArgs & { onInvalid: (bad: { why: string }) => void; onCost: (cost: Cost) => void },
   ) => Promise<Suggestion[]>;
   surveyStep: typeof surveyStep;
+  runTarget: typeof runTarget;
   rulesFor: typeof rulesFor;
   hasRules: typeof hasRules;
   targets: TargetFn[];
@@ -90,6 +96,7 @@ const SCOUT_LIMIT = 5 * MINUTE;
 const MAX_STARTS = 6;
 const MAX_TRIED = 150;
 const SWARM_PER_BOUNDARY = 4;
+const RUNS_AT_ONCE = 4;
 // ponytail: a generous guess at one scout call, held back for each before a round; a dearer call overshoots by the difference.
 const CALL_USD = 0.1;
 
@@ -113,6 +120,7 @@ function realDeps(apiKey: string): NightDeps {
     runCase,
     scout: ({ onCost, ...args }) => createScout({ apiKey, onCost })(args),
     surveyStep,
+    runTarget,
     rulesFor,
     hasRules,
     targets: HMRC,
@@ -196,15 +204,20 @@ export function parseConfig(raw: unknown): Config {
   }
   if (typeof value.publish !== "boolean") throw new Error("config: publish must be true or false");
   if (!Number.isInteger(value.seed)) throw new Error("config: seed must be a whole number");
+  const changed = value.changedFiles;
+  if (changed !== undefined && !(Array.isArray(changed) && changed.every((file) => typeof file === "string"))) {
+    throw new Error("config: changedFiles must be a list of paths");
+  }
   return value as Config;
 }
 
 export async function runNight(
   config: Config,
   replaced: Partial<NightDeps> = {},
-  keys: { anthropicKey?: string; sonarToken?: string } = {},
+  keys: { anthropicKey?: string; sonarToken?: string; githubToken?: string } = {},
 ): Promise<NightState> {
-  const { anthropicKey = "", sonarToken = "" } = keys;
+  const { anthropicKey = "", sonarToken = "", githubToken = "" } = keys;
+  useGithubToken(githubToken);
   const deps = { ...realDeps(anthropicKey), ...replaced };
   const { target, logFile, publish } = config;
   const stateDir = resolve(config.stateDir);
@@ -230,18 +243,24 @@ export async function runNight(
     }
     return false;
   }
+  // what changed today comes first; without changedFiles both orders stay as they are
+  const changed = new Set(config.changedFiles);
+  const isChanged = (t: TargetFn) => Number(changed.has(t.sourceFile));
+  const targets = [...deps.targets].sort((a, b) => isChanged(b) - isChanged(a));
   // boundary inputs are counted once, when the night starts
   const unheld: Record<string, number> = {};
   const boundaries = shuffle(
     deps.targets.flatMap((t) => boundaryInputs(t).map((input) => ({ targetId: t.id, input }))),
     config.seed,
-  ).filter(({ targetId, input }) => held("boundary", byId.get(targetId)!, input, restarted ? null : unheld));
+  )
+    .filter(({ targetId, input }) => held("boundary", byId.get(targetId)!, input, restarted ? null : unheld))
+    .sort((a, b) => isChanged(byId.get(b.targetId)!) - isChanged(byId.get(a.targetId)!));
 
   const state: NightState = restarted
     ? JSON.parse(readFileSync(stateFile, "utf8"))
     : {
         startedAt: deps.now(),
-        map: newMap(TEAMS, deps.targets),
+        map: newMap(TEAMS, targets),
         swarmSinceBoundary: 0,
         dryRound: false,
         boundaryPos: 0,
@@ -264,7 +283,13 @@ export async function runNight(
     const last = readLog(logFile).findLast((entry) => !entry.event.startsWith("watchdog"));
     const since = Math.max(0, Math.round((Date.now() - Date.parse(String(last?.at))) / 1000)) || 0;
     note("restarted", { pid: process.pid, secondsSinceLast: since });
-  } else note("started", { pid: process.pid });
+  } else {
+    note("started", { pid: process.pid });
+    if (config.changedFiles) {
+      note("changed today", { functions: [...new Set(targets.filter(isChanged).map((t) => t.fn))] });
+    }
+  }
+  if (!githubToken) note("using the computer's own GitHub login");
 
   const planned = config.hours * 60 * MINUTE;
   const end = state.startedAt + planned;
@@ -445,7 +470,7 @@ export async function runNight(
     }
     offline = false;
 
-    // From here to persist() nothing waits: a kill leaves the whole round done or not done.
+    // Nothing is saved until persist() below: a kill leaves the whole round done or not done.
     const at = deps.now();
     const found: Work[][] = [];
     for (const call of calls) {
@@ -490,10 +515,12 @@ export async function runNight(
       state.map = moveTeam(state.map, team, to);
       note("next square", { team, from: { targetId, angle }, to });
     }
-    // taken in turns between the teams
+    // taken in turns between the teams, with the suspicious ones in front
+    const turns: Work[] = [];
     for (let i = 0; found.some((mine) => i < mine.length); i++) {
-      state.queue.push(...found.flatMap((mine) => mine.slice(i, i + 1)));
+      turns.push(...found.flatMap((mine) => mine.slice(i, i + 1)));
     }
+    state.queue.push(...(await suspiciousFirst(turns)));
     state.dryRound = !state.queue.length;
     persist();
 
@@ -502,6 +529,39 @@ export async function runNight(
     if (nothingLeft || calls.every((call) => "failed" in call)) {
       await deps.sleep(Math.max(1, Math.min(nothingLeft ? MINUTE : MINUTE / 2, end - deps.now())));
     }
+  }
+
+  /** Why the real function's answer to this input deserves an early look, if it does. */
+  async function suspicion({ targetId, input }: Work): Promise<string | undefined> {
+    const t = byId.get(targetId)!;
+    try {
+      const result = await deps.runTarget({ modulePath: resolve(target.dir, target.modulePath), fn: t.fn, input });
+      if (result.status === "timeout") return "it timed out";
+      if (result.status === "error") return `it threw: ${result.message.slice(0, 200)}`;
+      return isOdd(result, t.field) ? "the result is odd" : undefined;
+    } catch (error) {
+      note("error", { reason: `trying a suggestion: ${message(error)}` });
+      return undefined;
+    }
+  }
+
+  async function suspiciousFirst(turns: Work[]): Promise<Work[]> {
+    const why: (string | undefined)[] = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < turns.length) {
+        const i = next++;
+        why[i] = await suspicion(turns[i]!);
+      }
+    };
+    await Promise.all(Array.from({ length: RUNS_AT_ONCE }, worker));
+    turns.forEach(({ targetId, input, origin }, i) => {
+      if (why[i] === undefined) return;
+      const t = byId.get(targetId)!;
+      const id = caseId({ targetCommit: target.commit, fn: t.fn, input, field: t.field });
+      note("looks suspicious", { caseId: id, team: origin.team, targetId, input, why: why[i] });
+    });
+    return [...turns.filter((_work, i) => why[i] !== undefined), ...turns.filter((_work, i) => why[i] === undefined)];
   }
 
   function nextBoundary(): Work | undefined {
@@ -638,6 +698,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const config = parseConfig(loadRun(values.run).config);
   // Taken out of the environment before anything is spawned.
   const { ANTHROPIC_API_KEY: anthropicKey = "", SONARQUBE_API_KEY: sonarToken = "" } = process.env;
+  const { RASHOMON_GITHUB_TOKEN: githubToken = "" } = process.env;
+  delete process.env.RASHOMON_GITHUB_TOKEN;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.SONARQUBE_API_KEY;
   if (!anthropicKey) {
@@ -649,11 +711,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   try {
-    await runNight(config, {}, { anthropicKey, sonarToken });
+    await runNight(config, {}, { anthropicKey, sonarToken, githubToken });
     process.exit(0);
   } catch (error) {
     console.error(`the night failed (${error instanceof Error ? error.name : "error"}); see the run's log`);
-    const reason = redacted(error instanceof Error ? error.message : String(error), [anthropicKey, sonarToken]);
+    const reason = redacted(error instanceof Error ? error.message : String(error), [anthropicKey, sonarToken, githubToken]);
     log(config.logFile, { event: "night failed", reason });
     process.exit(1);
   }

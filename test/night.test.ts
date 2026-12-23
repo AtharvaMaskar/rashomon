@@ -545,3 +545,93 @@ test("each case keeps where it came from across a restart, and the report sets t
   const progress = JSON.parse(readFileSync(join(root, "state/progress.json"), "utf8"));
   assert.equal(progress.bySource.boundary.cases, count("boundary"));
 });
+
+test("functions changed today come first: the first squares and the boundary order", async (t) => {
+  const targets = TARGETS.map((target) => (target.id === "four" ? { ...target, sourceFile: "src/new.ts" } : target));
+  const night = async (more: object) => {
+    const { root, events, report } = setup(t);
+    const config = makeConfig(root, more);
+    writeFileSync(join(root, "source/src/new.ts"), "// new\n");
+    const { deps } = fakeDeps();
+    await runNight(config, { ...deps, targets });
+    const teams = events("swarm round")[0]!.teams as Record<string, { targetId: string }>;
+    const cases = events("case finished").map((e) => readState(root).results.find((r: any) => r.id === e.caseId).targetId);
+    return { first: teams["team-1"]!.targetId, cases, logged: events("changed today"), report: report() };
+  };
+  const changed = await night({ changedFiles: ["src/new.ts", "README.md"] });
+  assert.equal(changed.first, "four");
+  assert.deepEqual(changed.cases.slice(0, 3), ["four", "four", "four"]);
+  assert.deepEqual(changed.logged.map((e) => e.functions), [["four"]]);
+  assert.match(changed.report, /^Changed today, checked first: `four`\.$/m);
+
+  const plain = await night({});
+  assert.equal(plain.first, "one");
+  assert.deepEqual(plain.logged, []);
+  assert.doesNotMatch(plain.report, /Changed today/);
+  assert.throws(() => parseConfig({ ...makeConfig(setup(t).root), changedFiles: "src/new.ts" }), /changedFiles/);
+});
+
+test("suspicious suggestions go first, at most 4 tried at once, and the order survives a restart", async (t) => {
+  const { root, events } = setup(t);
+  const { clock, deps } = fakeDeps();
+  let running = 0;
+  let most = 0;
+  const runTarget: NightDeps["runTarget"] = async ({ fn, input }) => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    running--;
+    const { income } = input as { income: number };
+    if (fn === "two" && income === 200) return { status: "error", message: "boom" };
+    if (fn === "three" && income === -1) return { status: "value", value: -1 };
+    if (fn === "four" && income === 50) return { status: "timeout" };
+    return { status: "value", value: 1 };
+  };
+  let saved: ReturnType<typeof readState>;
+  await runNight(makeConfig(root), {
+    ...deps,
+    runTarget,
+    scout: together([0, 1, 2, 3], spread, clock),
+    runCase: async (args) => {
+      saved = readState(root); // what a kill here would leave behind
+      clock.at += 3_600_000;
+      return finished(args);
+    },
+  });
+  assert.equal(most, 4);
+  const name = (work: any) => `${work.targetId} ${work.input.income}`;
+  const order = [saved!.current, ...saved!.queue].map(name);
+  const turns = [50, 200, 100, 0, -1].flatMap((income) => ["one", "two", "three", "four"].map((id) => `${id} ${income}`));
+  const odd = ["four 50", "two 200", "three -1"];
+  assert.deepEqual(order, [...odd, ...turns.filter((what) => !odd.includes(what))]);
+  assert.deepEqual(
+    events("looks suspicious").map((e) => [e.team, e.why]),
+    [["team-4", "it timed out"], ["team-2", "it threw: boom"], ["team-3", "the result is odd"]],
+  );
+  assert.equal(events("looks suspicious")[0]!.caseId, saved!.current.id);
+
+  writeFileSync(join(root, "state/night.json"), JSON.stringify(saved));
+  const ran: string[] = [];
+  // its own clock, back within the night's hour
+  const later = fakeDeps();
+  await runNight(makeConfig(root), {
+    ...later.deps,
+    runCase: async (args) => {
+      ran.push(`${args.fn.fn} ${(args.input as { income: number }).income}`);
+      return later.deps.runCase(args);
+    },
+  });
+  // four swarm cases, then a boundary case in its usual place, then the saved order goes on
+  assert.deepEqual([...ran.slice(0, 4), ran[5]], order.slice(0, 5));
+});
+
+test("the GitHub token is in no log line, and its absence is said", async (t) => {
+  const token = "not-a-real-token";
+  const said = async (githubToken: string) => {
+    const { root, events } = setup(t);
+    await runNight(makeConfig(root, { hours: 0.1 }), fakeDeps().deps, { githubToken });
+    assert.ok(!readFileSync(join(root, "log.jsonl"), "utf8").includes(token));
+    return events("using the computer's own GitHub login").length;
+  };
+  assert.equal(await said(token), 0);
+  assert.equal(await said(""), 1);
+});

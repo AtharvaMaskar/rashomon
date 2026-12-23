@@ -63,6 +63,7 @@ export function fakeDeps(replaced: Partial<NightDeps> = {}) {
     rulesFor: () => [],
     hasRules: () => true,
     scout: async () => [],
+    runTarget: async () => ({ status: "value", value: 1 }),
     surveyStep: async () => ({ ...newSurvey(), done: true }),
     online: async () => true,
     runCase: async (args) => {

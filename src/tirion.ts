@@ -133,6 +133,9 @@ async function runTirion(
   }
 }
 
+/** The first line of every test Tirion writes. */
+export const LABEL = "// Expected by AI, not confirmed by a person.";
+
 /** The one file Tirion is asked to add for a case. */
 export const testFile = (caseId: string) => `src/rashomon-${caseId}.test.ts`;
 
@@ -143,6 +146,8 @@ export function testBrief(case_: Case, expected: Json, quotes: string[]): string
   return `Write exactly one new jest test file: ${file}
 
 Do not change, delete or rename any other file. Do not commit.
+
+The first line of the test file must be exactly: ${LABEL}
 
 The test calls the function named "fn" with "input", and checks the part of the result at the dotted path "field" (an empty string means the whole result) against "expected". Use toBeCloseTo(expected, 2) for a number, and toEqual otherwise. Quote the rule from "quotes" in a comment in the test. Keep the expected value as given, even if the test then fails.
 
@@ -163,6 +168,8 @@ export function fixBrief(case_: Case, expected: Json, quotes: string[], sourceFi
 2. Add one new jest test file: ${file}
 
 Do not change, delete or rename any other file. Do not commit.
+
+The first line of the test file must be exactly: ${LABEL}
 
 The test calls "fn" with "input" and checks the result at "field" against "expected". Use toBeCloseTo(expected, 2) for a number, and toEqual otherwise. It must fail on the unchanged source. Quote the rule from "quotes" in a comment in the test. Keep the expected value as given.
 
