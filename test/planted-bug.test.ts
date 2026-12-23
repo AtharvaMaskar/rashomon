@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { plantBugs, plantBugsInFile } from "../src/planted-bug.ts";
+import { buildMutant, plantBugs, plantBugsInFile } from "../src/planted-bug.ts";
 
 const parses = (source: string) =>
   ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.Latest } })
@@ -97,6 +101,23 @@ function last(a: number) { return a - 1; }
   );
   const many = `function a() { return [${"1,".repeat(30)}]; }\nfunction b() { return [${"1,".repeat(30)}]; }`;
   assert.equal(plantBugsInFile(many, "a").length, 40);
+});
+
+test("a mutant is the built folder with the one file rebuilt from the given source", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "rashomon-mutant-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const targetDir = join(root, "target");
+  mkdirSync(join(targetDir, "lib"), { recursive: true });
+  writeFileSync(join(targetDir, "lib/index.js"), 'exports.tax = require("./tax").tax;\n');
+  writeFileSync(join(targetDir, "lib/tax.js"), "exports.tax = (n) => n * 2;\n");
+  const into = join(root, "into");
+  const source = "export const tax = (n: number) => n * 3;\n";
+  const built = buildMutant({ targetDir, modulePath: "lib/index.js", sourceFile: "src/tax.ts", source, into });
+  assert.equal(built, join(into, "lib/index.js"));
+  assert.equal(createRequire(import.meta.url)(built).tax(2), 6);
+  assert.equal(readFileSync(join(targetDir, "lib/tax.js"), "utf8"), "exports.tax = (n) => n * 2;\n");
+  const missing = { targetDir, modulePath: "lib/index.js", sourceFile: "src/other.ts", source, into };
+  assert.throws(() => buildMutant(missing), /no built file/);
 });
 
 test("an unknown function gives an empty list", () => {

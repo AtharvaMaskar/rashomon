@@ -1,3 +1,5 @@
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 const MAX_BUGS = 12;
@@ -41,6 +43,31 @@ function functionNames(file: ts.SourceFile): string[] {
       ts.isIdentifier(name) && findBody(file, name.text) ? [name.text] : [],
     );
   });
+}
+
+export type Mutant = { targetDir: string; modulePath: string; sourceFile: string; source: string; into: string };
+
+/**
+ * Copies the target's built folder into `into`, rebuilds the one `sourceFile` there from `source`,
+ * and returns the copy's path of `modulePath`.
+ */
+// ponytail: assumes <built>/x.js comes from <sources>/x.ts, and does not read the target's tsconfig.
+export function buildMutant({ targetDir, modulePath, sourceFile, source, into }: Mutant): string {
+  const module = relative(targetDir, resolve(targetDir, modulePath));
+  const lib = module.split(sep)[0]!;
+  if (lib === module || lib === "..") throw new Error("the built module is not in a folder of the target");
+  rmSync(into, { recursive: true, force: true });
+  cpSync(join(targetDir, lib), join(into, lib), { recursive: true });
+  const built = join(into, lib, ...sourceFile.split(sep).slice(1)).replace(/\.tsx?$/, ".js");
+  if (!existsSync(built)) throw new Error(`there is no built file for ${sourceFile}`);
+  const commonJs = /\bexports\b|\brequire\(/.test(readFileSync(built, "utf8"));
+  const compilerOptions = {
+    module: commonJs ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ES2022,
+    esModuleInterop: true,
+  };
+  writeFileSync(built, ts.transpileModule(source, { compilerOptions }).outputText);
+  return join(into, module);
 }
 
 type Bug = { label: string; source: string };

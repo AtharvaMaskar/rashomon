@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
-import { runCase, runJest, type Deps } from "../src/case-workflow.ts";
+import { caseId } from "../src/case-id.ts";
+import { format, runCase, runJest, type Deps, type Target } from "../src/case-workflow.ts";
 import type { Exec } from "../src/exec.ts";
-import { effects, fakes, FIXED, makeTarget, options, REAL, SOURCE } from "./fixtures/case.ts";
+import { effects, fakes, FIXED, FN, INPUT, makeTarget, options, REAL, SOURCE } from "./fixtures/case.ts";
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "rashomon-case-"));
@@ -88,11 +89,20 @@ test("with no excerpt no witness is asked", async (t) => {
   assert.ok(!effects(root).some((line) => line.startsWith("ask")));
 });
 
-test("a gate that is UNKNOWN does not merge", async (t) => {
+test("a gate that is UNKNOWN does not merge, and is asked for in three runs before that is final", async (t) => {
   const { root, run } = setup(t);
-  const done = await run({ waitForGate: async () => "UNKNOWN" });
+  let asked = 0;
+  const silent: Partial<Deps> = { waitForGate: async () => (asked++, "UNKNOWN") };
+  for (const n of [1, 2]) {
+    const unfinished = await run(silent);
+    assert.equal(unfinished.status, "failed");
+    assert.match(unfinished.reason, new RegExp(`run ${n} of 3`));
+  }
+  const done = await run(silent);
+  assert.equal(asked, 3);
   assert.equal(done.status, "needs-approval");
-  assert.match(done.reason, /UNKNOWN/);
+  assert.match(done.reason, /SonarQube gave no answer.*UNKNOWN/);
+  assert.deepEqual(await run(silent), done);
   assert.ok(done.prUrl);
   assert.ok(!effects(root).includes("merge"));
 });
@@ -166,7 +176,7 @@ test("a differing result gets a fix pull request that is never merged, even when
   ]);
   assert.equal(sent!.title, `Rashomon: possible fix for tax (${done.case.id})`);
   assert.deepEqual([...sent!.files].sort(), [`src/rashomon-${done.case.id}.test.ts`, "src/tax.ts"]);
-  assert.match(sent!.body, /12345[\s\S]*"value": 2469[\s\S]*`1`[\s\S]*"one fifth"/);
+  assert.match(sent!.body, /12345[\s\S]*"value": 2469[\s\S]*```json\n1\n```[\s\S]*```text\none fifth\n```/);
   assert.match(sent!.body, /This changes behaviour\. A person must decide\. Rashomon will not merge it\./);
   assert.equal(readFileSync(join(root, "state", done.case.id, "work-1", "src/tax.ts"), "utf8"), FIXED);
 });
@@ -266,13 +276,171 @@ test("the cost callback reaches both writers", async (t) => {
 
 test("without a file the whole suite runs, and failure messages come back", async () => {
   const run: Exec = async (_command, args) => {
-    assert.ok(args[2]!.endsWith("jest") && args[3] === "--json");
+    const jest = args.findIndex((arg) => arg.endsWith("/.bin/jest"));
+    assert.ok(jest > 0 && args[jest + 1] === "--json");
     const report = args.find((arg) => arg.startsWith("--outputFile="))!.slice("--outputFile=".length);
     const assertionResults = [{ status: "failed", failureMessages: ["Error: \u001b[31mboom\u001b[39m"] }];
     writeFileSync(report, JSON.stringify({ success: false, numPassedTests: 0, testResults: [{ assertionResults }] }));
     return { code: 1, stdout: "", stderr: "", timedOut: false };
   };
   assert.deepEqual((await runJest("/work", undefined, run)).failures, ["Error: boom"]);
+});
+
+test("a quote full of Markdown stays inside its fence in the pull request", async (t) => {
+  const { root, target, run } = setup(t);
+  const quote = "one fifth ````\n@everyone [x](y)";
+  writeFileSync(join(target.dir, "RULES.md"), `# Tax\n\n## \`tax(input)\`\n\n${quote}\n`);
+  let body = "";
+  await run({
+    ask: async () => ({ model: "m", status: "answer", value: REAL, excerpt: 1, quote, reason: "" }),
+    openPrOnce: async (request) => ((body = request.body), fakes(root).openPrOnce(request)),
+  });
+  assert.ok(body.includes(`\`\`\`\`\`text\n${quote}\n\`\`\`\`\``), body);
+});
+
+test("a pull request with other facts is never merged; a merged one with the right facts counts", async (t) => {
+  for (const [change, status] of [
+    [{ baseRefName: "release" }, "failed"],
+    [{ headRefOid: "b".repeat(40) }, "failed"],
+    [{ files: [] }, "failed"],
+    [{ state: "MERGED" }, "merged"],
+  ] satisfies [object, string][]) {
+    const { root, run } = setup(t);
+    const viewPr: Deps["viewPr"] = async (ref) => ({ ...(await fakes(root).viewPr(ref)), ...change });
+    const done = await run({ viewPr });
+    assert.equal(done.status, status, done.reason);
+    assert.ok(!effects(root).includes("merge"));
+  }
+});
+
+test("a failed or unfinished check leaves the pull request open", async (t) => {
+  for (const status of ["failed", "timeout"] as const) {
+    const { root, run } = setup(t);
+    const done = await run({ waitForChecks: async () => ({ status, reason: `checks ${status}` }) });
+    assert.equal(done.status, "needs-approval", done.reason);
+    assert.match(done.reason, new RegExp(`checks ${status}`));
+    assert.ok(!effects(root).includes("merge"));
+  }
+});
+
+test("without CI the whole suite must pass before merging", async (t) => {
+  for (const passes of [true, false]) {
+    const { root, run } = setup(t);
+    const done = await run({
+      waitForChecks: async () => ({ status: "none" }),
+      runJest: async (workdir, file) =>
+        file ? fakes(root).runJest(workdir, file) : { passed: passes, assertionFailed: false, detail: "" },
+    });
+    assert.equal(done.status, passes ? "merged" : "needs-approval", done.reason);
+    assert.equal(effects(root).includes("merge"), passes);
+    assert.ok(logged(root).some((line) => line.event === "ci-not-enabled"));
+  }
+});
+
+test("the changed files are formatted before they are hashed", async (t) => {
+  const { run } = setup(t);
+  const done = await run({
+    format: async (workdir, files) => {
+      for (const file of files) writeFileSync(join(workdir, file), "// formatted\n");
+    },
+  });
+  assert.equal(done.status, "merged", done.reason);
+});
+
+test("a planted bug that leaves this case's result alone is never given to jest", async (t) => {
+  const { root, run } = setup(t);
+  const done = await run({ runTarget: async () => ({ status: "value", value: REAL }) });
+  assert.equal(done.status, "failed", done.reason);
+  assert.match(done.reason, /no planted bug/);
+  assert.equal(effects(root).filter((line) => line === "jest").length, 1);
+});
+
+test("proving stops after ten minutes", async (t) => {
+  const { run } = setup(t);
+  t.mock.timers.enable({ apis: ["Date"] });
+  const limits: (number | undefined)[] = [];
+  const done = await run({
+    runJest: async (_workdir, _file, given) => {
+      limits.push(given?.timeoutMs);
+      t.mock.timers.tick(6 * 60_000);
+      return { passed: true, assertionFailed: false, detail: "" };
+    },
+  });
+  assert.match(done.reason, /more than 10 minutes/);
+  assert.deepEqual(limits, [600_000, 240_000]);
+});
+
+/** A case folder as a killed run leaves it. */
+function leftBehind(root: string, target: Target, name: string, value: unknown) {
+  const id = caseId({ targetCommit: target.commit, fn: FN.fn, input: INPUT, field: FN.field });
+  mkdirSync(join(root, "state", id), { recursive: true });
+  writeFileSync(join(root, "state", id, `${name}.json`), JSON.stringify(value));
+  return join(root, "state", id);
+}
+
+test("attempts cut off by a kill do not count, up to five of them", async (t) => {
+  const again = setup(t);
+  leftBehind(again.root, again.target, "attempts", { count: 2, interrupted: 1, running: true });
+  assert.equal((await again.run()).status, "merged");
+
+  const over = setup(t);
+  leftBehind(over.root, over.target, "attempts", { count: 1, interrupted: 4, running: true });
+  const done = await over.run();
+  assert.match(done.reason, /after 5 interruptions/);
+  assert.ok(!effects(over.root).includes("write_test"));
+});
+
+test("a running jest is noted on disk, and one left by a kill is stopped", async (t) => {
+  const { root, target, run } = setup(t);
+  const dir = leftBehind(root, target, "jest-pid", 4321);
+  const stopped: unknown[] = [];
+  let noted = "";
+  const done = await run({
+    stopLeftover: async (pid, _run, mark) => (stopped.push(pid, mark), true),
+    runJest: async (workdir, file, limits) => {
+      limits!.onSpawn!(99);
+      noted = readFileSync(join(dir, "jest-pid.json"), "utf8");
+      return fakes(root).runJest(workdir, file);
+    },
+  });
+  assert.equal(done.status, "merged", done.reason);
+  assert.deepEqual(stopped, [4321, join(dir, "work-")]);
+  assert.equal(noted, "99");
+  assert.ok(!existsSync(join(dir, "jest-pid.json")));
+});
+
+test("jest and prettier cannot write outside their place or read the home folder", async (t) => {
+  const work = mkdtempSync(join(tmpdir(), "rashomon-sandbox-"));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  mkdirSync(join(work, "node_modules/.bin"), { recursive: true });
+  mkdirSync(join(work, ".git/hooks"), { recursive: true });
+  const script = (name: string, code: string) =>
+    writeFileSync(join(work, "node_modules/.bin", name), `#!/usr/bin/env node\n${code}`, { mode: 0o755 });
+  const probe = `const fs = require("node:fs"); const os = require("node:os"); const path = require("node:path");
+const tried = (f) => { try { f(); return "done"; } catch (e) { return e.code; } };`;
+  script("jest", `${probe}
+const out = process.argv.find((a) => a.startsWith("--outputFile=")).split("=")[1];
+const found = [
+  tried(() => fs.writeFileSync(".git/hooks/pre-commit", "x")),
+  tried(() => fs.writeFileSync(path.join(process.cwd(), "step.json"), "x")),
+  tried(() => fs.readdirSync(${JSON.stringify(homedir())})),
+  tried(() => fs.writeFileSync(path.join(os.tmpdir(), "ok"), "x")),
+  require("node:child_process").execFileSync(process.execPath, ["-e", "process.stdout.write('child')"]).toString(),
+];
+const failureMessages = [found.join(" ")];
+fs.writeFileSync(out, JSON.stringify({ success: false, testResults: [{ assertionResults: [{ status: "failed", failureMessages }] }] }));
+process.exitCode = 1;`);
+  const ran = await runJest(work);
+  assert.deepEqual(ran.failures, ["EPERM EPERM EPERM done child"], ran.detail);
+
+  writeFileSync(join(work, "a.ts"), "before");
+  writeFileSync(join(work, "b.ts"), "before");
+  script("prettier", `${probe}
+fs.writeFileSync("a.ts", "after");
+if (tried(() => fs.writeFileSync("b.ts", "after")) !== "EPERM") process.exit(1);`);
+  await format(work, ["a.ts"]);
+  assert.equal(readFileSync(join(work, "a.ts"), "utf8"), "after");
+  assert.equal(readFileSync(join(work, "b.ts"), "utf8"), "before");
 });
 
 test("only an assertion failure in a jest report counts as a caught bug", async () => {

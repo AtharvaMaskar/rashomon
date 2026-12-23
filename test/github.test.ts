@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Exec, ExecResult } from "../src/exec.ts";
-import { findPr, mergePr, openPrOnce } from "../src/github.ts";
+import { checkPr, findPr, mergePr, openPrOnce, viewPr, waitForChecks } from "../src/github.ts";
+import { GIT_SAFE } from "../src/tirion.ts";
 
 const repo = "me/fork";
 const pr = { number: 7, state: "OPEN", url: "https://github.com/me/fork/pull/7" };
@@ -12,7 +13,9 @@ const open = (run: Exec, more = {}) =>
 function fake(answer: (line: string) => ExecResult) {
   const lines: string[] = [];
   const run: Exec = async (command, args) => {
-    lines.push([command, ...args].join(" "));
+    // every git command of ours turns hooks and the file system monitor off
+    if (command === "git") assert.deepEqual(args.slice(0, 4), GIT_SAFE);
+    lines.push([command, ...(command === "git" ? args.slice(4) : args)].join(" "));
     return answer(lines.at(-1)!);
   };
   return { run, lines };
@@ -56,6 +59,55 @@ test("a wrong repo throws before any command", async () => {
   await assert.rejects(open(run, { repo: "upstream/fork" }));
   await assert.rejects(mergePr({ repo: "upstream/fork", number: 7, headSha: "a".repeat(40), ...wrong }));
   assert.equal(lines.length, 0);
+});
+
+test("only a pull request that adds the one expected file into main at the expected commit passes", async () => {
+  const sha = "a".repeat(40);
+  const facts = { state: "OPEN", baseRefName: "main", headRefOid: sha, files: [{ path: "src/a.test.ts", deletions: 0 }] };
+  const { run, lines } = fake(() => reply(JSON.stringify(facts)));
+  assert.deepEqual(await viewPr({ repo, allowedRepo: repo, number: 7, run }), facts);
+  assert.equal(lines[0], "gh pr view 7 --repo me/fork --json files,headRefOid,baseRefName,state");
+  assert.equal(checkPr(facts, "src/a.test.ts", sha), "OPEN");
+  assert.equal(checkPr({ ...facts, state: "MERGED" }, "src/a.test.ts", sha), "MERGED");
+  const bad = [
+    { files: [] },
+    { files: [...facts.files, { path: "src/tax.ts", deletions: 0 }] },
+    { files: [{ path: "src/tax.ts", deletions: 0 }] },
+    { files: [{ path: "src/a.test.ts", deletions: 1 }] },
+    { baseRefName: "release" },
+    { headRefOid: "b".repeat(40) },
+    { state: "CLOSED" },
+  ];
+  for (const change of bad) assert.throws(() => checkPr({ ...facts, ...change }, "src/a.test.ts", sha), /refusing/);
+  const odd = fake(() => reply(JSON.stringify({ state: "OPEN" })));
+  await assert.rejects(viewPr({ repo, allowedRepo: repo, number: 7, run: odd.run }), /unexpected/);
+});
+
+test("the checks are waited for: passed, failed, never finished or not enabled", async () => {
+  const sonar = { name: "SonarCloud Code Analysis", status: "COMPLETED", conclusion: "SUCCESS" };
+  const build = (status: string, conclusion = "") => ({ name: "build", status, conclusion });
+  /** One answer per poll; the last one repeats. */
+  const wait = async (...polls: (object[] | null)[]) => {
+    let slept = 0;
+    let asked = 0;
+    const { run } = fake(() => {
+      const rollup = polls[Math.min(asked++, polls.length - 1)];
+      return rollup ? reply(JSON.stringify({ statusCheckRollup: rollup })) : reply("", 1);
+    });
+    const sleep = async (ms: number) => void (slept += ms);
+    return { ...(await waitForChecks({ repo, allowedRepo: repo, number: 7, run, sleep })), slept };
+  };
+  const passed = await wait([sonar], [sonar, build("IN_PROGRESS")], [sonar, build("COMPLETED", "SUCCESS")]);
+  assert.equal(passed.status, "passed");
+  assert.ok(passed.slept >= 90_000);
+  assert.equal((await wait([sonar, build("COMPLETED", "FAILURE")])).status, "failed");
+  assert.equal((await wait([{ context: "ci", state: "ERROR" }])).status, "failed");
+  const stuck = await wait([build("QUEUED")]);
+  assert.deepEqual([stuck.status, stuck.slept], ["timeout", 600_000]);
+  assert.equal((await wait(null)).status, "timeout");
+  const none = await wait([sonar]);
+  assert.deepEqual([none.status, none.slept], ["none", 90_000]);
+  assert.equal((await wait([])).status, "none");
 });
 
 test("merging an already merged PR succeeds; any other failure does not", async () => {

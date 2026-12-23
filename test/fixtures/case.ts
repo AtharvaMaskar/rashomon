@@ -64,7 +64,13 @@ export function fakes(root: string, hang?: string): Deps {
   };
   const pr = { number: 7, state: "OPEN", url: "https://github.com/me/fork/pull/7" };
   return {
-    runTarget: async () => {
+    runTarget: async ({ modulePath }) => {
+      // a rebuilt planted bug: the result changes unless the code that computes it is intact
+      if (modulePath === join(root, "mutant.js")) {
+        const source = readFileSync(modulePath, "utf8");
+        const intact = source.includes("return band(income)") && source.includes("amount * 0.2;");
+        return { status: "value", value: intact ? REAL : 1 };
+      }
       await effect("run_target");
       return { status: "value", value: REAL };
     },
@@ -96,11 +102,26 @@ export function fakes(root: string, hang?: string): Deps {
         detail: "",
       };
     },
+    format: async () => {},
+    buildMutant: ({ source }) => {
+      writeFileSync(join(root, "mutant.js"), source);
+      return join(root, "mutant.js");
+    },
+    stopLeftover: async () => false,
+    viewPr: async () => ({
+      state: "OPEN",
+      baseRefName: "main",
+      headRefOid: readFileSync(join(root, "head"), "utf8"),
+      files: [{ path: readFileSync(join(root, "added"), "utf8"), deletions: 0 }],
+    }),
+    waitForChecks: async () => ({ status: "passed" }),
     openPrOnce: async ({ workdir, files, title }) => {
       if (!effects(root).includes("pr created")) {
         const git = (...args: string[]) => execFileSync("git", args, { cwd: workdir });
         git("add", "--", ...files);
         git("-c", "commit.gpgsign=false", "commit", "-q", "-m", title);
+        writeFileSync(join(root, "head"), String(git("rev-parse", "HEAD")).trim());
+        writeFileSync(join(root, "added"), files.find((path) => path.endsWith(".test.ts"))!);
         await effect("pr created");
       }
       return pr;
