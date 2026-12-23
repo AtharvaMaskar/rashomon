@@ -23,6 +23,16 @@ function headings(markdown: string): Heading[] {
   return found;
 }
 
+/** The heading with exactly this text and everything under it, word for word. */
+export function section(markdown: string, title: string): string | undefined {
+  const all = headings(markdown);
+  const i = all.findIndex((h) => h.title.trim() === title);
+  const found = all[i];
+  if (!found) return undefined;
+  const next = all.slice(i + 1).find((other) => other.level <= found.level);
+  return markdown.slice(found.start, next?.start ?? markdown.length).trimEnd();
+}
+
 export function loadExcerpts(markdown: string, source: string, fn: string): Excerpt[] {
   const all = headings(markdown);
   const escaped = fn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
