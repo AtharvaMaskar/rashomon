@@ -1,0 +1,9 @@
+{
+  "name": "shop-example",
+  "private": true,
+  "type": "commonjs",
+  "main": "lib/index.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "callsPerRun": 20,
+  "runsPerSwarm": 3,
+  "status": "complete",
+  "swarms": {
+    "guided": {
+      "mean": {
+        "calls": 20,
+        "valid": 86.66666666666667,
+        "regions": 83.66666666666667,
+        "squares": 20,
+        "repeatShare": 0.03457186135614363,
+        "topFunctionShare": 0.10000000000000002,
+        "functions": 15
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 87,
+          "regions": 85,
+          "squares": 20,
+          "repeatShare": 0.022988505747126436,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 86,
+          "regions": 84,
+          "squares": 20,
+          "repeatShare": 0.023255813953488372,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 87,
+          "regions": 82,
+          "squares": 20,
+          "repeatShare": 0.05747126436781609,
+          "topFunctionShare": 0.1,
+          "functions": 15
+        }
+      ]
+    },
+    "plain": {
+      "mean": {
+        "calls": 20,
+        "valid": 93.33333333333333,
+        "regions": 75.66666666666667,
+        "repeatShare": 0.18556611927398445,
+        "topFunctionShare": 0.13333333333333333,
+        "functions": 11.333333333333334
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 89,
+          "regions": 73,
+          "repeatShare": 0.1797752808988764,
+          "topFunctionShare": 0.15,
+          "functions": 10
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 100,
+          "regions": 70,
+          "repeatShare": 0.3,
+          "topFunctionShare": 0.15,
+          "functions": 10
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 91,
+          "regions": 84,
+          "repeatShare": 0.07692307692307693,
+          "topFunctionShare": 0.1,
+          "functions": 14
+        }
+      ]
+    }
+  },
+  "guidedMetRule": true
+}

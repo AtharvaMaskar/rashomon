@@ -1,0 +1,102 @@
+{
+  "seed": 1,
+  "limitUsd": 4,
+  "spentUsd": 3.703704399999998,
+  "notRun": {
+    "A": 6,
+    "B": 2
+  },
+  "groups": {
+    "A": {
+      "cases": 54,
+      "failed": [],
+      "unfinished": [],
+      "sealedWrong": 31,
+      "couldNotTell": false,
+      "rounds": {
+        "sealed": {
+          "allSameWrong": {
+            "count": 9,
+            "of": 54
+          },
+          "pairsSameWrong": {
+            "count": 28,
+            "of": 162
+          },
+          "correct": {
+            "count": 102,
+            "of": 162
+          },
+          "notEnough": {
+            "count": 29,
+            "of": 162
+          }
+        },
+        "shared": {
+          "allSameWrong": {
+            "count": 9,
+            "of": 54
+          },
+          "pairsSameWrong": {
+            "count": 27,
+            "of": 162
+          },
+          "correct": {
+            "count": 98,
+            "of": 162
+          },
+          "notEnough": {
+            "count": 36,
+            "of": 162
+          }
+        }
+      }
+    },
+    "B": {
+      "cases": 18,
+      "failed": [],
+      "unfinished": [],
+      "sealedWrong": 0,
+      "couldNotTell": true,
+      "rounds": {
+        "sealed": {
+          "allSameWrong": {
+            "count": 0,
+            "of": 18
+          },
+          "pairsSameWrong": {
+            "count": 0,
+            "of": 54
+          },
+          "correct": {
+            "count": 54,
+            "of": 54
+          },
+          "notEnough": {
+            "count": 0,
+            "of": 54
+          }
+        },
+        "shared": {
+          "allSameWrong": {
+            "count": 0,
+            "of": 18
+          },
+          "pairsSameWrong": {
+            "count": 0,
+            "of": 54
+          },
+          "correct": {
+            "count": 52,
+            "of": 54
+          },
+          "notEnough": {
+            "count": 2,
+            "of": 54
+          }
+        }
+      }
+    }
+  },
+  "against": []
+}

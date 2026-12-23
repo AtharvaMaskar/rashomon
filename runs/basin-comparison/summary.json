@@ -1,0 +1,85 @@
+{
+  "callsPerRun": 20,
+  "runsPerSwarm": 3,
+  "status": "complete",
+  "swarms": {
+    "apart": {
+      "mean": {
+        "calls": 20,
+        "valid": 97,
+        "regions": 85.66666666666667,
+        "squares": 3,
+        "repeatShare": 0.11681145826028005,
+        "topFunctionShare": 0.3499999999999999
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 96,
+          "regions": 85,
+          "squares": 3,
+          "repeatShare": 0.11458333333333333,
+          "topFunctionShare": 0.35
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 98,
+          "regions": 86,
+          "squares": 3,
+          "repeatShare": 0.12244897959183673,
+          "topFunctionShare": 0.35
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 97,
+          "regions": 86,
+          "squares": 3,
+          "repeatShare": 0.1134020618556701,
+          "topFunctionShare": 0.35
+        }
+      ]
+    },
+    "together": {
+      "mean": {
+        "calls": 20,
+        "valid": 87,
+        "regions": 85,
+        "squares": 20,
+        "repeatShare": 0.0228203589326729,
+        "topFunctionShare": 0.15
+      },
+      "runs": [
+        {
+          "run": 1,
+          "calls": 20,
+          "valid": 87,
+          "regions": 85,
+          "squares": 20,
+          "repeatShare": 0.022988505747126436,
+          "topFunctionShare": 0.15
+        },
+        {
+          "run": 2,
+          "calls": 20,
+          "valid": 85,
+          "regions": 84,
+          "squares": 20,
+          "repeatShare": 0.011764705882352941,
+          "topFunctionShare": 0.15
+        },
+        {
+          "run": 3,
+          "calls": 20,
+          "valid": 89,
+          "regions": 86,
+          "squares": 20,
+          "repeatShare": 0.033707865168539325,
+          "topFunctionShare": 0.15
+        }
+      ]
+    }
+  }
+}

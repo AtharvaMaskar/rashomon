@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rashomon: what the night crew found</title>
+<style nonce="__NONCE__">
+:root { --ink: #0f1729; --paper: #e8e0cc; --dim: #b7b09e; --rule: #38415a; --amber: #ffc23d; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ink); color: var(--paper); font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+header, main { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 16px; }
+.brand { margin: 0; color: var(--dim); font-size: 14px; }
+h1 { font-size: 24px; line-height: 1.3; font-weight: 600; margin: 16px 0 8px; }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+h3, h4 { font-size: 16px; margin: 16px 0 4px; }
+a { color: var(--amber); }
+button, select { font: inherit; font-size: 15px; color: var(--paper); background: var(--ink); border: 1px solid var(--rule); padding: 6px 12px; cursor: pointer; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+[role=tablist] { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); margin-top: 8px; }
+[role=tab] { border: 0; border-bottom: 3px solid transparent; }
+[role=tab][aria-selected=true] { border-bottom-color: var(--amber); }
+main { padding-bottom: 48px; }
+.note { color: var(--dim); }
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+.maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 32px; }
+.wide { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 4px 8px; border-bottom: 1px solid var(--rule); }
+thead th { color: var(--dim); font-weight: 500; }
+.map th, .map td { padding: 2px 4px; border: 1px solid var(--ink); }
+.map th:first-child { font-weight: 400; }
+.map td { text-align: center; vertical-align: middle; }
+.l0 { background: #19223a; color: var(--dim); }
+.l1 { background: #3d3320; }
+.l2 { background: #544319; }
+.l3 { background: #6b5218; }
+.l4 { background: #b98a22; color: var(--ink); }
+.l5 { background: #dda52c; color: var(--ink); }
+.l6 { background: var(--amber); color: var(--ink); }
+.mark { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain > li { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+.case { display: block; width: 100%; text-align: left; border: 0; padding: 4px 0; }
+.case[aria-expanded=true] { color: var(--amber); }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.answers > div { border-top: 2px solid var(--rule); }
+.now { font-size: clamp(20px, 3.5vw, 30px); line-height: 1.3; margin: 8px 0; font-weight: 600; }
+.stage { display: grid; gap: 16px; }
+.stage > * { min-width: 0; }
+canvas.town { display: block; width: 100%; height: auto; border: 1px solid var(--rule); cursor: pointer; }
+.hidden { display: none; }
+input[type=range] { flex: 1 1 200px; min-width: 0; accent-color: var(--amber); }
+.log { max-height: 360px; overflow-y: auto; }
+.journey li[aria-current=step] { color: var(--amber); font-weight: 600; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; list-style: none; padding: 0; }
+.numbers li { border: 1px solid var(--rule); border-left: 4px solid var(--amber); padding: 8px 12px; font-size: 20px; font-weight: 600; }
+blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--amber); }
+pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* The game: the town on the left, a paper panel with wooden tabs on the right */
+@font-face { font-family: Upheaval; src: url(/town/upheaval_pro.ttf); }
+@font-face { font-family: VCR; src: url(/town/vcr_osd_mono.ttf); }
+body { background: #101b16; font: 15px/1.5 VCR, ui-monospace, monospace; }
+#game { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(400px, 1fr); gap: 20px; height: 100vh; padding: 14px 20px 20px; }
+#field { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#stage { width: 100%; max-width: calc((100vh - 270px) * 1.5385); }
+header { padding: 0; margin: 0; width: 100%; max-width: calc((100vh - 270px) * 1.5385); }
+.brand { font: 44px/1 Upheaval, VCR, monospace; color: #ffc23d; text-shadow: 3px 3px 0 #5a2d12; }
+canvas.town, .talk, main, [role=tab], .numbers li, button, select { border: 4px solid #2b1a0e; }
+canvas.town { box-shadow: 0 0 0 4px #8a5a33, 0 0 0 8px #2b1a0e; margin: 12px 0 16px; image-rendering: auto; }
+button, select { background: #8a5a33; color: #fff3d6; font-family: inherit; box-shadow: inset 0 3px 0 #b47d4b, inset 0 -3px 0 #63391b; border-width: 3px; }
+button:hover, [role=tab]:hover { background: #a06b3f; }
+.talk { background: #f3e6c4; color: #2b1b10; padding: 10px 18px; box-shadow: inset 0 0 0 3px #d2b27a; min-height: 92px; }
+.talk .now { font-size: 21px; margin: 0; } .talk .note { color: #6a4f35; margin: 2px 0 0; font-size: 14px; }
+#panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+[role=tablist] { border: 0; margin: 0 0 -4px 8px; gap: 4px; z-index: 1; flex-wrap: nowrap; }
+[role=tab] { padding: 9px 11px; font-size: 14px; color: #ffe9bf; white-space: nowrap; }
+[role=tab][aria-selected=true] { background: #f3e6c4; color: #2b1b10; border-bottom-color: #f3e6c4; box-shadow: inset 0 3px 0 #fff8e2; }
+main { --ink: #f3e6c4; --paper: #2b1b10; --dim: #6a4f35; --rule: #cdb07c; --amber: #9c3d0c; color-scheme: light; background: var(--ink); color: var(--paper); margin: 0; max-width: none; padding: 16px 20px 32px; flex: 1; min-height: 0; overflow-y: auto; box-shadow: inset 0 0 0 4px #d2b27a; outline: 0; }
+main h1, main h2 { font: 24px/1.15 Upheaval, VCR, monospace; letter-spacing: .01em; color: #7a2f0b; }
+main h1 { font-size: 30px; margin-top: 4px; }
+main section { scroll-margin-top: 32px; }
+main { scrollbar-color: #8a5a33 #e6d3a3; }
+main .case { background: none; color: inherit; box-shadow: none; } main .case[aria-expanded=true] { color: var(--amber); }
+.numbers { grid-template-columns: 1fr 1fr; gap: 10px; } .numbers li { border-width: 3px; background: #ffe7a8; font-size: 15px; padding: 8px 10px; }
+.log { max-height: none; }
+main .map th, main .map td { border-color: var(--ink); }
+main .l0 { background: #e6d3a3; color: #6a4f35; } main .l1 { background: #f0cf85; } main .l2 { background: #edbf62; } main .l3 { background: #e9ae42; } main .l4, main .l5, main .l6 { color: #2b1b10; background: #e0942a; }
+@media (max-width: 1050px) { #game { display: block; height: auto; } #panel { margin-top: 20px; } [role=tablist] { flex-wrap: wrap; } #stage, header { max-width: none; } }
+</style>
+</head>
+<body>
+<div id="game">
+<div id="field">
+  <header><p class="brand">Rashomon <span id="stale" role="status"></span></p><p id="public" hidden></p></header>
+  <div id="stage"></div>
+</div>
+<div id="panel">
+  <div role="tablist" aria-label="Views">
+    <button role="tab" id="tab-live" aria-controls="live">Live</button>
+    <button role="tab" id="tab-findings" aria-controls="findings">Findings</button>
+    <button role="tab" id="tab-report" aria-controls="report">Morning report</button>
+    <button role="tab" id="tab-how" aria-controls="how">How it works</button>
+    <button role="tab" id="tab-log" aria-controls="log">Log</button>
+  </div>
+<main tabindex="-1">
+  <section id="live" role="tabpanel" aria-labelledby="tab-live"></section>
+  <section id="findings" role="tabpanel" aria-labelledby="tab-findings" hidden></section>
+  <section id="report" role="tabpanel" aria-labelledby="tab-report" hidden></section>
+  <section id="how" role="tabpanel" aria-labelledby="tab-how" hidden></section>
+  <section id="log" role="tabpanel" aria-labelledby="tab-log" hidden></section>
+</main>
+</div>
+</div>
+<script nonce="__NONCE__">
+"use strict";
+const VIEWS = ["live", "findings", "report", "how", "log"];
+const DESIGNS = ["together", "plain", "apart", "guided"]; // ordinary first, our latest design last
+const SUBJECTS = { together: "the ordinary swarm", plain: "the plain swarm", apart: "Rashomon working apart", guided: "Rashomon's second design" };
+const byId = (id) => document.getElementById(id);
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const obj = (v) => (isObject(v) ? v : {});
+const list = (v) => (Array.isArray(v) ? v : []);
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const str = (v) => (v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Anywhere but the machine the crew runs on, this is the public copy that src/live.ts publishes.
+const LIVE = !["127.0.0.1", "localhost"].includes(location.hostname);
+const LIVE_DATA = "https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json";
+
+let data = null;
+let raw = "";
+
+/** Builds a node. Text only ever goes in as text. */
+function node(made, attrs, children) {
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (name.startsWith("on")) made.addEventListener(name.slice(2), value);
+    else if (value !== false && value !== null && value !== undefined) made.setAttribute(name, value);
+  }
+  made.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return made;
+}
+const el = (tag, attrs, ...children) => node(document.createElement(tag), attrs, children);
+const svg = (tag, attrs, ...children) => node(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, children);
+const put = (target, ...children) => target.replaceChildren(...children.flat(Infinity).filter(Boolean));
+
+/** Replaces a view's content, keeping keyboard focus and sideways scroll. */
+function fill(id, ...children) {
+  const view = byId(id);
+  const focused = view.contains(document.activeElement) ? document.activeElement.id : "";
+  const scrolls = [...view.querySelectorAll(".wide")].map((n) => n.scrollLeft);
+  const y = scrollY;
+  put(view, ...children);
+  view.querySelectorAll(".wide").forEach((n, i) => (n.scrollLeft = scrolls[i] || 0));
+  if (focused && byId(focused)) byId(focused).focus({ preventScroll: true });
+  if (!view.hidden) scrollTo(scrollX, y);
+}
+
+const table = (head, rows, cls) =>
+  el("div", { class: "wide" },
+    el("table", { class: cls },
+      el("thead", null, el("tr", null, head.map((h) => el("th", { scope: "col" }, h)))),
+      el("tbody", null, rows)));
+const row = (cells) => el("tr", null, cells.map((c) => el("td", null, c)));
+const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** A time in milliseconds, or a log line's ISO text. */
+const clock = (at) => (Number.isNaN(new Date(at).getTime()) ? str(at) : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+const lasted = (ms) => {
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  if (minutes < 1) return counted(Math.max(0, Math.round(ms / 1000)), "second", "seconds");
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${counted(hours, "hour", "hours")} ${counted(minutes % 60, "minute", "minutes")}` : counted(minutes, "minute", "minutes");
+};
+
+/* Words */
+
+const FUNCTION_WORDS = {
+  calculatePersonalAllowance: "Tax-free allowance",
+  calculateIncomeTax: "Income tax",
+  calculateEmployeeNationalInsurance: "National Insurance paid by a worker",
+  calculateEmployerNationalInsurance: "National Insurance paid by an employer",
+  calculateClass2NationalInsurance: "Self-employed National Insurance, flat rate",
+  calculateClass3NationalInsurance: "Voluntary National Insurance",
+  calculateClass4NationalInsurance: "Self-employed National Insurance on profits",
+  calculateStudentLoanRepayments: "Student loan repayments",
+  calculatePensionAnnualAllowance: "Yearly pension allowance",
+  calculateCorporationTax: "Tax on company profits",
+  calculateApprenticeshipLevy: "Apprenticeship levy",
+  calculateDividendTax: "Tax on share dividends",
+};
+const VARIANT_WORDS = { cumulative: "month by month", dated: "on a given date" };
+const ANGLE_WORDS = { money: "amounts of money", time: "dates and tax years", people: "people and their circumstances", order: "what happened before" };
+const FIELD_WORDS = {
+  taxableAnnualIncome: "yearly taxable income", grossAnnualIncome: "yearly pay before tax", grossAnnualProfit: "yearly profit",
+  personalAllowance: "tax-free allowance", cumulativeGrossIncome: "pay so far", cumulativeTaxPaid: "tax paid so far", totalAnnualIncome: "total yearly income",
+};
+const MONEY = /income|profit|allowance|paid|pay|amount|contribution|benefit|bill|carry|relief|price/i;
+
+const spaced = (name) => str(name).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_.]+/g, " ").toLowerCase();
+const capital = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
+
+/** A function, or one way of calling it, in words. */
+function functionWords(id) {
+  const [name, variant] = str(id).split(":");
+  const base = Object.hasOwn(FUNCTION_WORDS, name) ? FUNCTION_WORDS[name] : capital(spaced(name.replace(/^calculate/, "")));
+  return variant ? `${base}, ${VARIANT_WORDS[variant] || spaced(variant)}` : base;
+}
+
+const figure = (v, pounds) =>
+  typeof v !== "number" ? str(v) : `${v < 0 ? "-" : ""}${pounds ? "£" : ""}${Math.abs(v).toLocaleString("en-GB", { maximumFractionDigits: 9 })}`;
+
+/** An input in words. The page and the log both say it through here. */
+function inputWords(input, pounds) {
+  if (!isObject(input)) return figure(input, false);
+  const words = Object.entries(input).map(([key, value]) => {
+    if (key === "cumulativePaye") return inputWords(value, pounds);
+    if (key === "rateBasis") return isObject(value) ? `on the date ${str(value.date)}` : "with rates averaged over the year";
+    if (key === "country") return `in ${value === "England/NI/Wales" ? "England, Wales or Northern Ireland" : str(value)}`;
+    if (key === "taxYear") return `tax year ${str(value)}`;
+    if (key === "monthNumber") return `month ${str(value)} of the tax year`;
+    if (key === "niCategory") return `National Insurance category ${str(value)}`;
+    if (key === "payFrequency") return value === "annual" ? "paid once a year" : `paid ${str(value)}`;
+    if (key === "studentLoanPlanNo") return `student loan plan ${str(value)}`;
+    const label = Object.hasOwn(FIELD_WORDS, key) ? FIELD_WORDS[key] : spaced(key);
+    return `${label} ${isObject(value) ? inputWords(value, pounds) : figure(value, pounds && MONEY.test(key))}`;
+  });
+  return words.join(", ") || "nothing filled in";
+}
+
+/* The town's state */
+
+// town state: start
+/**
+ * What the town shows at the moment `upTo` (milliseconds), from the log lines up to it.
+ * `cases` are the saved records: they say which steps a case did not need.
+ */
+function townState(lines, upTo, cases) {
+  const records = new Map();
+  for (const c of cases) if (c && c.record) records.set(c.id, c.record);
+  const tested = (id) => {
+    const r = records.get(id);
+    return !r || r.status === "merged" || r.status === "failed" || r.outcome === "differs" || Boolean(r.prUrl);
+  };
+  const sent = (id) => {
+    const r = records.get(id);
+    return !r || r.status === "merged" || Boolean(r.prUrl);
+  };
+  const s = {
+    scouts: [null, null, null, null], lights: [false, false, false], envelopes: [false, false, false],
+    caseId: null, step: null, active: false, answersFor: null, workshop: false, parcel: null,
+    letters: [], dark: null, back: null, carried: null, finished: false, lastAt: null,
+  };
+  const saved = {}; // caseId to the last step it saved
+  const still = () => {
+    s.lights = [false, false, false];
+    s.active = false;
+    s.workshop = false;
+  };
+  for (const line of lines) {
+    const at = Date.parse(line.at);
+    if (at > upTo) break;
+    s.lastAt = at;
+    const { event, step, caseId } = line;
+    const scout = /^team-([1-4])$/.exec(line.team || "");
+    if (["swarm round", "scout", "next square", "move"].includes(event) && scout && line.function) {
+      s.scouts[scout[1] - 1] = { fn: line.function, angle: line.angle || "" };
+    } else if (event === "step-start") {
+      if (caseId !== s.caseId) {
+        s.caseId = caseId;
+        s.envelopes = [false, false, false];
+        s.lights = [false, false, false];
+        s.answersFor = null;
+        s.workshop = false;
+      }
+      if ((step === "write_test" || step === "prove_test") && !tested(caseId)) continue;
+      if ((step === "open_pr" || step === "gate" || step === "merge") && !sent(caseId)) continue;
+      s.step = step;
+      s.active = true;
+      const witness = /^witness_([123])$/.exec(step);
+      if (witness) s.lights[witness[1] - 1] = true;
+      if (step === "compare") s.answersFor = caseId;
+      s.workshop = step === "write_test" || step === "prove_test";
+      if (step === "open_pr" || step === "gate" || step === "merge") s.parcel = { caseId, place: "gate" };
+    } else if (event === "step-end") {
+      if (line.ok !== false) saved[caseId] = step;
+      const witness = /^witness_([123])$/.exec(step);
+      if (witness) {
+        s.lights[witness[1] - 1] = false;
+        s.envelopes[witness[1] - 1] = line.ok !== false;
+      }
+      if (step === "prove_test") s.workshop = false;
+    } else if (event === "case finished") {
+      still();
+      s.carried = null;
+      if (s.parcel && s.parcel.caseId === caseId) s.parcel = { caseId, place: line.status === "merged" ? "through" : "stopped" };
+      s.letters = s.letters.filter((l) => l.caseId !== caseId);
+      if (line.status === "needs-approval" || line.status === "question") s.letters.push({ caseId, status: line.status });
+    } else if (event === "watchdog: deliberate kill (chaos)") {
+      still();
+      s.dark = { at, onPurpose: true };
+    } else if (event === "watchdog: child ended" && !s.finished && !s.dark) {
+      still();
+      s.dark = { at, onPurpose: false };
+    } else if (event === "started" || event === "restarted") {
+      still();
+      s.finished = false;
+      s.dark = null;
+      s.back = event === "restarted" ? { at, seconds: line.secondsSinceLast } : null;
+    } else if (event === "resume") {
+      s.carried = { caseId, step: saved[caseId] || null };
+    } else if (event === "finished") {
+      still();
+      s.finished = true;
+    }
+  }
+  return s;
+}
+// town state: end
+
+/* What the saved records say */
+
+let known = new Map(); // case id to { record, source, input, fn }
+
+/** Which house a saved case belongs to. */
+function houseOf(fn, input) {
+  const names = obj(data.names);
+  const ids = list(data.functions).filter((id) => (names[id] || str(id).split(":")[0]) === fn);
+  const variant = isObject(obj(input).cumulativePaye) ? "cumulative" : obj(obj(input).rateBasis).date ? "dated" : "";
+  return ids.find((id) => (str(id).split(":")[1] || "") === variant) || ids[0] || fn;
+}
+
+function learn() {
+  known = new Map();
+  for (const c of list(data.cases).map(obj)) {
+    const theCase = obj(obj(c.record).case);
+    if (theCase.fn) known.set(c.id, { record: c.record, source: obj(c.source), input: theCase.input, fn: houseOf(theCase.fn, theCase.input) });
+  }
+  const now = obj(data.current);
+  if (now.id && !known.has(now.id)) known.set(now.id, { record: null, source: obj(now.origin), input: now.input, fn: str(now.targetId) });
+}
+
+const pounds = () => !data.project;
+const thing = (id) => {
+  const c = known.get(id);
+  return c ? `${functionWords(c.fn)} (${inputWords(c.input, pounds())})` : "a situation";
+};
+const teamWords = (team) => str(team).replace(/^team-/, "Scout ");
+const STEP_NAMES = {
+  run_target: "running the code", excerpts: "collecting the written rules", witness_1: "the first witness's answer",
+  witness_2: "the second witness's answer", witness_3: "the third witness's answer", compare: "comparing the answers",
+  write_test: "writing a test", prove_test: "trying the test out", open_pr: "offering the change",
+  gate: "SonarQube's check", merge: "adding the change", record: "writing down the result",
+};
+const FINISHED_WORDS = {
+  merged: "A new test was added to the code",
+  "needs-approval": "A letter is at your door: this one waits for you",
+  question: "The witnesses disagree: a question for you is at your door",
+  gap: "The rules don't say what should happen",
+  failed: "Something went wrong and nothing was added",
+  checked: "Checked. Nothing was added to the code",
+};
+
+/** One log line as a plain sentence, or null when it says nothing to a reader. */
+function sentence(line, carried) {
+  const { event, step, caseId } = line;
+  const c = known.get(caseId);
+  const r = obj(c && c.record);
+  const scout = teamWords(line.team);
+  const about = thing(caseId);
+  if (event === "step-start" || event === "step-end") {
+    if (c && c.record) {
+      if ((step === "write_test" || step === "prove_test") && !(r.status === "merged" || r.status === "failed" || r.outcome === "differs" || r.prUrl)) return null;
+      if (["open_pr", "gate", "merge"].includes(step) && !(r.status === "merged" || r.prUrl)) return null;
+    }
+    const witness = /^witness_([123])$/.exec(step);
+    if (event === "step-end" && line.ok === false) return `Something failed while ${STEP_NAMES[step] || "working"}.`;
+    const start = event === "step-start";
+    if (witness) return start ? `Witness ${witness[1]} is reading the rules. It can't see the code.` : `Witness ${witness[1]} sealed its answer.`;
+    const said = {
+      run_target: [`The detective is running the code: ${about}.`, "The code has given its answer."],
+      compare: ["The detective is comparing the witnesses' answers with the code.", "The answers have been compared."],
+      write_test: ["Tirion is writing a test.", "Tirion has finished writing."],
+      prove_test: ["Tirion is checking that the test can catch a mistake.", "The test has been tried out."],
+      open_pr: ["The new test or fix is being sent to be checked.", null],
+      gate: ["SonarQube's check is looking at it.", "SonarQube has answered."],
+      merge: ["The change is being considered for the code.", null],
+    }[step];
+    return said ? said[start ? 0 : 1] : null;
+  }
+  switch (event) {
+    case "started": return "The night has started.";
+    case "swarm round": return `${scout} is looking at ${ANGLE_WORDS[line.angle] || "the code"} in ${functionWords(line.function)}.`;
+    case "scout": return `${scout} has brought back ideas about ${functionWords(line.function)}.`;
+    case "next square":
+    case "move": return `${scout} moves on to ${ANGLE_WORDS[line.angle] || "new ground"} in ${functionWords(line.function)}.`;
+    case "repeat": return "A situation that was already tried was skipped.";
+    case "looks suspicious": return `Something looks odd, so it goes first: ${about}.`;
+    case "invalid suggestion": return `${scout}'s idea could not be used.`;
+    case "case finished": return `${Object.hasOwn(FINISHED_WORDS, line.status) ? FINISHED_WORDS[line.status] : "Finished"}: ${about}.`;
+    case "watchdog: deliberate kill (chaos)": return "The crew was stopped on purpose, to see that it recovers.";
+    case "restarted": return `The crew started again after ${counted(num(line.secondsSinceLast) ?? 0, "second", "seconds")}.`;
+    case "resume": return `Carried on from: ${STEP_NAMES[carried] || "the last saved step"}.`;
+    case "write-attempt-failed": return "A test did not work. Tirion tries again.";
+    case "survey": return "The crew planted a mistake to see whether the existing tests notice it.";
+    case "idle: waiting for budget": return "Waiting, so as not to spend money too fast.";
+    case "idle ended": return "Back to work.";
+    case "waiting for the network": return "Waiting for the internet connection.";
+    case "case error":
+    case "error": return "Something went wrong. The crew carries on.";
+    case "finished": return "The night is over.";
+    default: return null;
+  }
+}
+
+/** The lines up to `upTo` as sentences, newest first. */
+function sentences(upTo) {
+  const saved = {};
+  const out = [];
+  for (const line of list(data.log)) {
+    if (Date.parse(line.at) > upTo) break;
+    if (line.event === "step-end" && line.ok !== false) saved[line.caseId] = line.step;
+    const text = sentence(line, saved[line.caseId]);
+    if (text) out.push({ line, text });
+  }
+  return out.reverse();
+}
+
+const STEP_GROUPS = { detective: ["run_target", "compare"], tirion: ["write_test", "prove_test"], sonar: ["open_pr", "gate", "merge"] };
+
+/** Whether a log line belongs to the chosen scout, witness, step or place. */
+function matches(line, filter) {
+  if (!filter) return true;
+  const [kind, value] = filter.split("=");
+  if (kind === "team") return line.team === value || obj(known.get(line.caseId)?.source).team === value;
+  if (kind === "witness") return line.step === `witness_${value}`;
+  if (kind === "who") return STEP_GROUPS[value].includes(line.step);
+  if (kind === "door") return line.event === "case finished" && (line.status === "needs-approval" || line.status === "question");
+  if (kind === "step") return line.step === value;
+  return line.function === value || known.get(line.caseId)?.fn === value;
+}
+
+let filter = "";
+
+function filterChooser(id) {
+  const option = (value, label) => el("option", { value }, label);
+  const chooser = el("select", { id, onchange: (e) => setFilter(e.target.value) },
+    option("", "Everything"),
+    [1, 2, 3, 4].map((n) => option(`team=team-${n}`, `Scout ${n}`)),
+    [1, 2, 3].map((n) => option(`witness=${n}`, `Witness ${n}`)),
+    option("who=detective", "The detective"), option("who=tirion", "Tirion"), option("who=sonar", "SonarQube's check"), option("door=1", "Your door"),
+    Object.entries(STEP_NAMES).filter(([step]) => !step.startsWith("witness")).map(([step, name]) => option(`step=${step}`, `Step: ${name}`)),
+    list(data.functions).map((fn) => option(`fn=${fn}`, functionWords(fn))));
+  chooser.value = filter;
+  return el("div", { class: "bar" }, el("label", { for: id }, "Show"), chooser);
+}
+
+/** The same words many times in a row become one line. */
+const joined = (entries) => entries.reduce((kept, entry) => {
+  const last = kept.at(-1);
+  if (last && last.text === entry.text) last.times += 1;
+  else kept.push({ ...entry, times: 1 });
+  return kept;
+}, []);
+const logList = (all, limit, entries = joined(all)) => [
+  entries.length
+    ? el("ul", { class: "plain" }, entries.slice(0, limit).map(({ line, text, times }) =>
+        el("li", null, el("span", { class: "note" }, `${clock(line.at)} `), text, times > 1 ? el("span", { class: "note" }, ` (${times} times)`) : null)))
+    : el("p", { class: "note" }, "Nothing to show."),
+  entries.length > limit ? el("p", { class: "note" }, `${entries.length - limit} older lines are in the download.`) : null,
+];
+
+function setFilter(value) {
+  filter = value;
+  drawn = "";
+  drawMoment();
+  drawLog();
+}
+
+/* The time bar */
+
+const SPEEDS = [1, 10, 60, 300];
+const LONG_GAP = 90_000;
+let moment = null; // the time on screen, in milliseconds
+let following = true;
+let timer = 0;
+let speed = 60;
+let skipped = "";
+let drawn = "";
+let ui = null;
+
+const times = () => list(data.log).map((l) => Date.parse(l.at)).filter((t) => !Number.isNaN(t));
+const over = () => num(obj(data.progress).finishedAt) !== null || list(data.log).at(-1)?.event === "watchdog: child ended" && list(data.log).some((l) => l.event === "finished");
+/** Now, or for the public copy the time it was published. */
+const present = () => {
+  const published = Date.parse(str(data.publishedAt));
+  return LIVE && !Number.isNaN(published) ? published : Date.now();
+};
+
+function pause() {
+  clearInterval(timer);
+  timer = 0;
+}
+
+function seek(to) {
+  moment = to;
+  following = false;
+  drawMoment();
+}
+
+/** One tick of the replay; a long silence in the log is jumped over. */
+function tick() {
+  const all = times();
+  let next = moment + 250 * speed;
+  const after = all.find((t) => t > moment);
+  const before = all.findLast((t) => t <= moment);
+  if (after !== undefined && before !== undefined && after - before > LONG_GAP && after - next > 1000) {
+    next = after - 1000;
+    skipped = `Skipped ${lasted(after - before)} with nothing in the log.`;
+  }
+  if (next >= all.at(-1)) {
+    next = all.at(-1);
+    pause();
+  }
+  seek(next);
+}
+
+function playPause() {
+  if (timer) pause();
+  else {
+    const all = times();
+    if (!all.length) return;
+    if (following || moment >= all.at(-1)) moment = all[0];
+    following = false;
+    skipped = "";
+    timer = setInterval(tick, 250);
+  }
+  drawMoment();
+}
+
+/* The town */
+
+/**
+ * The town, with AI Town's map and characters (src/town/CREDITS.md). The log decides who goes where;
+ * the walking in between is only drawn. Positions are pixels of the 1280 by 832 map.
+ */
+const TOWN_W = 1280, TOWN_H = 832, STREET = 608, LANE = 928;
+const MILLS = [288, 496, 704].map((x) => ({ x, y: 346 }));
+const GATE = { x: 1010, y: 596 }, DOOR = { x: 1168, y: 566 };
+const SHORT_NAMES = {
+  calculatePersonalAllowance: "Tax-free allowance", calculateIncomeTax: "Income tax", "calculateIncomeTax:cumulative": "Monthly tax",
+  calculateEmployeeNationalInsurance: "Worker NI", calculateEmployerNationalInsurance: "Employer NI",
+  "calculateEmployeeNationalInsurance:dated": "Worker NI by date", "calculateEmployerNationalInsurance:dated": "Employer NI by date",
+  calculateClass2NationalInsurance: "Flat-rate NI", calculateClass3NationalInsurance: "Voluntary NI", calculateClass4NationalInsurance: "Self-employed NI",
+  calculateStudentLoanRepayments: "Student loans", calculatePensionAnnualAllowance: "Pensions", calculateCorporationTax: "Company tax",
+  calculateApprenticeshipLevy: "Training levy", calculateDividendTax: "Dividends",
+};
+const picture = (name) => {
+  if (typeof Image === "undefined") return null;
+  const image = new Image();
+  image.src = `/town/${name}.png`;
+  return image;
+};
+
+function buildTown() {
+  const canvas = el("canvas", { class: "town", width: TOWN_W * 2, height: TOWN_H * 2, role: "img", "aria-label": "The crew's town. The log below says the same in words." });
+  const signs = new Map(list(data.functions).slice(0, 15).map((fn, i) => [fn, { x: 240 + (i % 8) * 128, y: 660 + Math.floor(i / 8) * 96 }]));
+  const person = (sheet, name, x, y) => ({ sheet, name, x, y, path: [], dir: 0, goal: "", hidden: false });
+  const town = {
+    canvas, signs, time: 0, state: null,
+    art: Object.fromEntries(["map", "folk", "windmill", "campfire", "waterfall"].map((n) => [n, picture(n)])),
+    scouts: [0, 4, 5, 8].map((sheet, i) => person(sheet, `Scout ${i + 1}`, 330 + i * 60, STREET)),
+    witnesses: [1, 2, 7].map((sheet, i) => person(sheet, `Witness ${i + 1}`, MILLS[i].x + 160, 570)),
+    detective: person(3, "Detective", 688, 190), tirion: person(6, "Tirion", 880, 190),
+  };
+  canvas.addEventListener("click", (e) => {
+    const box = canvas.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width * TOWN_W, y = (e.clientY - box.top) / box.height * TOWN_H;
+    const near = (p) => Math.hypot(p.x - x, p.y - 16 - y) < 34;
+    const sign = [...signs].find(([, p]) => near(p));
+    const mill = MILLS.findIndex((m) => x > m.x && x < m.x + 208 && y > m.y && y < m.y + 208);
+    const scout = town.scouts.findIndex(near);
+    if (scout >= 0) setFilter(`team=team-${scout + 1}`);
+    else if (near(town.tirion)) setFilter("who=tirion");
+    else if (near(town.detective)) setFilter("who=detective");
+    else if (sign) setFilter(`fn=${sign[0]}`);
+    else if (mill >= 0) setFilter(`witness=${mill + 1}`);
+  });
+  if (typeof requestAnimationFrame === "function") {
+    let last = 0;
+    const frame = (now) => {
+      requestAnimationFrame(frame);
+      if (now - last < 15 || town.byHand || !canvas.offsetParent) return;
+      stepTown(town, reduced.matches ? 60 : Math.min(0.1, (now - last) / 1000));
+      if (reduced.matches) town.time = 0;
+      last = now;
+      paintTown(town);
+    };
+    requestAnimationFrame(frame);
+  }
+  return town;
+}
+
+/** Sends someone along the lane and the street, never through a mill. */
+function send(p, x, y) {
+  const goal = `${x},${y}`;
+  if (p.goal === goal) return;
+  p.goal = goal;
+  p.path = [];
+  const above = (v) => v < 340; // the clearing where the detective and Tirion work
+  if (above(p.y) !== above(y)) p.path.push([LANE, above(p.y) ? 215 : STREET], [LANE, above(p.y) ? STREET : 215]);
+  else if (!above(y) && Math.abs(p.x - x) > 40 && Math.abs(p.y - y) > 40) p.path.push([p.x, STREET], [x, STREET]);
+  p.path.push([x, y]);
+}
+
+function stepTown(town, seconds) {
+  town.time += seconds;
+  for (const p of [...town.scouts, ...town.witnesses, town.detective, town.tirion]) {
+    let left = seconds * 150;
+    p.walking = p.path.length > 0;
+    while (left > 0 && p.path.length) {
+      const [x, y] = p.path[0];
+      const far = Math.hypot(x - p.x, y - p.y);
+      if (far > 1) p.dir = Math.abs(x - p.x) > Math.abs(y - p.y) ? (x < p.x ? 1 : 2) : y < p.y ? 3 : 0;
+      const share = far <= left ? 1 : left / far;
+      p.x += (x - p.x) * share;
+      p.y += (y - p.y) * share;
+      left -= far;
+      if (share === 1) p.path.shift();
+    }
+    if (!p.path.length) p.dir = 0;
+  }
+}
+
+/** Takes the state at the moment on screen. */
+function drawTown(town, s) {
+  town.state = s;
+  s.scouts.forEach((where, i) => {
+    const sign = where && town.signs.get(where.fn);
+    if (!sign) return;
+    const key = `${where.fn}|${where.angle}`;
+    if (town.scouts[i].at !== key) Object.assign(town.scouts[i], { at: key, since: town.time });
+    send(town.scouts[i], sign.x - 48 + i * 30, sign.y + 34);
+  });
+  town.witnesses.forEach((p, i) => {
+    p.hidden = s.lights[i];
+    send(p, MILLS[i].x + (s.envelopes[i] ? 104 : 160), 572);
+  });
+  const compared = s.answersFor && (s.step === "compare" || s.step === "write_test");
+  if (s.active && (s.lights.some(Boolean) || s.step === "compare")) send(town.detective, 480, STREET + 6);
+  else if (!compared) send(town.detective, 688, 190);
+  const carrying = s.parcel && s.parcel.place === "gate" && s.active;
+  if (carrying) send(town.tirion, GATE.x - 34, STREET + 4);
+  else send(town.tirion, s.workshop ? 846 : 880, s.workshop ? 238 : 190);
+}
+
+function paintTown(town) {
+  const { canvas, art, state: s, time } = town;
+  const g = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!g || !s || !art.map || !art.map.complete || !art.folk.complete) return;
+  const has = (image) => image.complete && image.naturalWidth;
+  const frame = (n, speed) => Math.floor(time * speed) % n;
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(art.map, 0, 0);
+  if (has(art.waterfall)) for (let i = 0; i < 4; i++) {
+    g.drawImage(art.waterfall, frame(6, 8) * 32, 32, 32, 96, 32 + i * 32, 192, 32, 96);
+    g.drawImage(art.waterfall, frame(6, 8) * 32, 192, 32, 64, 32 + i * 32, 256, 32, 64);
+  }
+  const dark = Boolean(s.dark);
+  MILLS.forEach((m, i) => {
+    const n = s.lights[i] ? frame(8, 10) : 0;
+    if (has(art.windmill)) g.drawImage(art.windmill, (n % 3) * 208, Math.floor(n / 3) * 208, 208, 208, m.x, m.y, 208, 208);
+  });
+  // SonarQube's gate: two posts and a bar that lifts
+  const open = s.parcel && s.parcel.place === "through";
+  g.fillStyle = "#3b2a1c"; g.fillRect(GATE.x - 4, GATE.y - 66, 12, 78); g.fillRect(GATE.x + 58, GATE.y - 66, 12, 78);
+  g.fillStyle = "#8a6238"; g.fillRect(GATE.x - 2, GATE.y - 64, 8, 74); g.fillRect(GATE.x + 60, GATE.y - 64, 8, 74);
+  g.fillStyle = "#3b2a1c"; g.fillRect(GATE.x - 8, GATE.y - 78, 82, 16); g.fillStyle = "#b07c45"; g.fillRect(GATE.x - 6, GATE.y - 76, 78, 11);
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#f3ead2" : open ? "#4fae62" : "#d9483b"; g.fillRect(GATE.x + 6 + i * 9, GATE.y - (open ? 58 : 22), 9, 7); }
+  if (has(art.campfire) && !dark) g.drawImage(art.campfire, frame(4, 7) * 32, 0, 32, 32, 798, 208, 32, 32);
+
+  const parcel = (x, y) => {
+    g.fillStyle = "#3b2a1c"; g.fillRect(x - 9, y - 9, 18, 17); g.fillStyle = "#ffc23d"; g.fillRect(x - 7, y - 7, 14, 13);
+    g.fillStyle = "#b5542f"; g.fillRect(x - 1, y - 7, 3, 13); g.fillRect(x - 7, y - 2, 14, 3);
+  };
+  const everyone = [...town.scouts, ...town.witnesses, town.detective, town.tirion].filter((p) => !p.hidden).sort((a, b) => a.y - b.y);
+  for (const p of everyone) {
+    g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(p.x, p.y + 1, 12, 5, 0, 0, 7); g.fill();
+    const step = p.walking ? [0, 1, 2, 1][frame(4, 7.5)] : 1;
+    g.drawImage(art.folk, (p.sheet % 4 + (p.sheet > 7 ? 4 : 0)) * 96 + step * 32, (p.sheet > 7 ? 0 : Math.floor(p.sheet / 4)) * 128 + p.dir * 32, 32, 32, p.x - 21, p.y - 40, 42, 42);
+  }
+  if (s.parcel) {
+    if (s.parcel.place === "through") parcel(DOOR.x - 62, DOOR.y + 4);
+    else if (s.parcel.place === "stopped") parcel(GATE.x - 22, GATE.y + 22);
+    else parcel(town.tirion.x + 16, town.tirion.y - 8);
+  }
+
+  // night, and the lights in it
+  g.fillStyle = dark ? "rgba(3,5,14,.86)" : "rgba(14,20,72,.42)";
+  g.fillRect(0, 0, TOWN_W, TOWN_H);
+  const glow = (x, y, r, strength) => {
+    const light = g.createRadialGradient(x, y, 2, x, y, r);
+    light.addColorStop(0, `rgba(255,186,84,${strength})`); light.addColorStop(1, "rgba(255,150,40,0)");
+    g.fillStyle = light; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  if (!dark) {
+    g.globalCompositeOperation = "lighter";
+    const flicker = 0.04 * Math.sin(time * 9);
+    glow(814, 226, s.workshop ? 170 : 90, (s.workshop ? 0.6 : 0.4) + flicker);
+    glow(1168, 526, 80, 0.3); glow(688, 140, 80, 0.25); glow(GATE.x + 33, GATE.y - 60, 80, 0.3);
+    MILLS.forEach((m, i) => glow(m.x + 104, m.y + 140, s.lights[i] ? 150 : 60, s.lights[i] ? 0.75 : 0.16));
+    g.globalCompositeOperation = "source-over";
+    for (let i = 0; i < 26; i++) {
+      const shine = Math.sin(time * 1.6 + i * 2.1);
+      if (shine > 0) { g.fillStyle = `rgba(255,240,150,${shine * 0.8})`; g.fillRect(270 + (i * 137) % 980 + Math.sin(time * 0.5 + i) * 14, 330 + (i * 89) % 470 + Math.cos(time * 0.6 + i) * 10, 2.5, 2.5); }
+    }
+  }
+
+  const write = (text, x, y, size, color, weight = 600) => {
+    g.font = `${weight} ${size}px VCR, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "rgba(10,14,34,.9)"; g.strokeText(text, x, y);
+    g.fillStyle = color; g.fillText(text, x, y);
+  };
+  const busy = new Set(s.scouts.map((w) => w && w.fn));
+  for (const [fn, p] of town.signs) write(SHORT_NAMES[fn] || functionWords(fn).slice(0, 20), p.x, p.y - 26, 13, busy.has(fn) && !dark ? "#ffc23d" : "#e8e0cc");
+  if (dark) {
+    write(s.dark.onPurpose ? "We killed the crew on purpose" : "The crew has stopped", TOWN_W / 2, 390, 40, "#e8e0cc");
+    write(clock(s.dark.at), TOWN_W / 2, 440, 26, "#ffc23d");
+    return;
+  }
+  write("Detective", 688, 88, 16, "#e8e0cc"); write("Tirion's workshop", 880, 88, 16, "#e8e0cc");
+  write("SonarQube's gate", GATE.x + 33, GATE.y - 94, 16, "#e8e0cc"); write("Your tent", DOOR.x, 436, 16, "#e8e0cc");
+  MILLS.forEach((m, i) => write(`Witness ${i + 1}`, m.x + 104, m.y - 2, 16, s.lights[i] ? "#ffc23d" : "#e8e0cc"));
+  for (const p of town.scouts) write(p.name, p.x, p.y + 12, 11, "#bfe0ff");
+
+  const letter = (x, y, w = 30) => {
+    const h = w * 0.68;
+    g.fillStyle = "#0f1729"; g.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4); g.fillStyle = "#f6efdc"; g.fillRect(x - w / 2, y - h / 2, w, h);
+    g.strokeStyle = "#b5542f"; g.lineWidth = 2; g.beginPath(); g.moveTo(x - w / 2, y - h / 2); g.lineTo(x, y + 2); g.lineTo(x + w / 2, y - h / 2); g.stroke();
+  };
+  const bubble = (text, x, y) => {
+    g.font = "17px VCR, monospace";
+    const w = g.measureText(text).width + 24, left = Math.max(6, Math.min(TOWN_W - w - 6, x - w / 2));
+    g.fillStyle = "#0f1729"; g.fillRect(left - 3, y - 36, w + 6, 34); g.fillRect(left, y - 39, w, 40);
+    g.fillStyle = "#fdf8ea"; g.fillRect(left, y - 36, w, 34);
+    g.fillStyle = "#0f1729"; g.fillRect(x - 7, y - 2, 14, 7); g.fillRect(x - 4, y + 5, 8, 4); g.fillStyle = "#fdf8ea"; g.fillRect(x - 4, y - 3, 8, 7);
+    g.fillStyle = "#0f1729"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, left + w / 2, y - 18);
+  };
+  s.envelopes.forEach((sealed, i) => { if (sealed && !s.lights[i]) letter(MILLS[i].x + 138, 556, 26); });
+  s.lights.forEach((on, i) => { if (on) bubble("Reading the rules…", MILLS[i].x + 104, MILLS[i].y + 96); });
+  town.scouts.forEach((p, i) => {
+    const where = s.scouts[i];
+    if (where && where.angle && !p.path.length && time - p.since < 9 + i) bubble(`Odd ${{ money: "amounts", time: "dates", people: "people", order: "histories" }[where.angle] || where.angle}?`, p.x, p.y - 46);
+  });
+  const answers = s.answersFor ? list(obj(known.get(s.answersFor)?.record).answers) : [];
+  const { detective, tirion } = town;
+  if (s.active && s.step === "run_target") bubble("Running the real code…", detective.x, detective.y - 46);
+  else if (answers.length && s.active && (s.step === "compare" || s.step === "write_test"))
+    bubble(answers.map((a) => (obj(a).status === "answer" ? figure(obj(a).value, pounds()) : "no answer")).join("  |  ").slice(0, 60), detective.x, detective.y - 46);
+  if (s.workshop) bubble(s.step === "prove_test" ? "Does it catch a planted bug?" : "Writing a test…", tirion.x, tirion.y - 46);
+  else if (s.active && s.parcel && s.parcel.place === "gate" && !tirion.path.length) bubble("Waiting for SonarQube…", tirion.x, tirion.y - 46);
+  const passed = s.parcel && s.parcel.place === "through" && s.parcel.caseId === s.caseId;
+  if (passed) bubble("Passed and merged", GATE.x + 33, GATE.y - 112);
+  if (s.letters.length) {
+    letter(DOOR.x, DOOR.y - 4 + Math.sin(time * 3) * 3, 36);
+    bubble(`${counted(s.letters.length, "letter", "letters")} for you`, DOOR.x, DOOR.y - 28);
+  }
+}
+
+/* The Live view */
+
+/** What the crew does at the newest line. */
+function rightNow() {
+  const s = townState(list(data.log), Infinity, list(data.cases));
+  const p = obj(data.progress);
+  if (over()) {
+    const all = times();
+    const [start, end] = [num(p.startedAt) ?? all[0], num(p.finishedAt) ?? all.at(-1)];
+    return start === undefined || end === undefined ? "The night is over." : `The night is over. It ran for ${lasted(end - start)}.`;
+  }
+  if (s.lastAt === null) return "Nothing has been recorded yet.";
+  if (s.dark) return `The crew was stopped${s.dark.onPurpose ? " on purpose" : ""} at ${clock(s.dark.at)} and has not started again yet.`;
+  if (s.active) {
+    const about = thing(s.caseId);
+    if (s.lights.some(Boolean)) return `Three witnesses are working out what the rules say about ${about}. They can't see the code.`;
+    const said = {
+      run_target: `The detective is running the code on ${about}.`,
+      compare: `The detective is comparing the witnesses' answers about ${about}.`,
+      write_test: `Tirion is writing a test for ${about}.`,
+      prove_test: `Tirion is checking that the new test can catch a mistake, for ${about}.`,
+      open_pr: `The change for ${about} is being sent to be checked.`,
+      gate: `SonarQube is checking the change for ${about}.`,
+      merge: `The change for ${about} is about to be added.`,
+    }[s.step];
+    if (said) return said;
+  }
+  const latest = sentences(Infinity)[0];
+  return latest ? latest.text : "The crew is at work.";
+}
+
+const JOURNEY_STEP = { run_target: "run", excerpts: "run", witness_1: "witnesses", witness_2: "witnesses", witness_3: "witnesses", compare: "compare", write_test: "test", prove_test: "test", open_pr: "check", gate: "check", merge: "merge" };
+
+/** The situation on screen, step by step. Steps it did not need are left out. */
+function journey(s) {
+  if (!s.caseId) return el("p", { class: "note" }, "No situation has been taken up yet.");
+  const c = known.get(s.caseId);
+  const r = c && c.record ? obj(c.record) : null;
+  const tested = !r || r.status === "merged" || r.status === "failed" || r.outcome === "differs" || Boolean(r.prUrl);
+  const steps = [
+    ["found", obj(c?.source).source === "boundary" ? "Picked because it sits at a known limit" : "Found by a scout"],
+    ["run", "Code was run"],
+    ["witnesses", "Three witnesses answered"],
+    ["compare", "Answers compared"],
+    tested && ["test", r?.outcome === "differs" ? "Tirion wrote a test and a possible fix" : "Tirion wrote a test"],
+    (!r || r.prUrl || r.status === "merged") && ["check", "Checked"],
+    (!r || r.status === "merged") && ["merge", "Merged into the code"],
+  ].filter(Boolean);
+  const current = s.active ? JOURNEY_STEP[s.step] : null;
+  return [
+    el("p", null, capital(thing(s.caseId))),
+    el("ol", { class: "journey" }, steps.map(([key, words]) =>
+      el("li", { "aria-current": key === current ? "step" : null }, words, key === current ? " (now)" : ""))),
+  ];
+}
+
+function numbers() {
+  const cases = list(data.cases).map((c) => obj(obj(c).record));
+  const counts = obj(obj(data.progress).counts);
+  const checked = Object.values(counts).reduce((sum, n) => sum + (num(n) ?? 0), 0) || cases.filter((r) => r.status).length;
+  const merged = num(counts.merged) ?? cases.filter((r) => r.status === "merged").length;
+  const fixes = cases.filter((r) => r.status === "needs-approval" && r.outcome === "differs").length;
+  const { n = 0, recovered = 0 } = obj(data.kills);
+  const back = !n ? "" : recovered < n ? `, ${recovered} recovered so far` : n === 1 ? ", recovered" : n === 2 ? ", both recovered" : ", all recovered";
+  return el("ul", { class: "numbers" }, [
+    `${counted(checked, "situation", "situations")} checked`,
+    `${counted(merged, "new test", "new tests")} added to the code`,
+    `${counted(fixes, "fix", "fixes")} waiting for you`,
+    `${counted(n, "deliberate shutdown", "deliberate shutdowns")}${back}`,
+  ].map((said) => el("li", null, said)));
+}
+
+/** The Live view's lasting parts are made once, so that people can move and focus stays. */
+function buildLive() {
+  ui = {
+    intro: el("p", null),
+    now: el("p", { class: "now" }),
+    town: buildTown(),
+    play: el("button", { id: "replay", type: "button", onclick: playPause }, "Play"),
+    speed: el("select", { id: "speed", onchange: (e) => { speed = Number(e.target.value); drawMoment(); } },
+      SPEEDS.map((n) => el("option", { value: n }, `${n}x`))),
+    back: el("button", { id: "golive", type: "button", onclick: () => { pause(); following = true; skipped = ""; drawMoment(); } }, "Back to live"),
+    slider: el("input", { id: "when", type: "range", step: "1000", "aria-label": "Moment of the run", oninput: (e) => { pause(); skipped = ""; seek(Number(e.target.value)); } }),
+    mode: el("strong", null),
+    clock: el("span", null),
+    quiet: el("p", { class: "note", role: "status" }),
+    chooser: el("div", null),
+    lines: el("div", { class: "log", tabindex: "0", role: "region", "aria-label": "What happened, newest first" }),
+    journey: el("div", null),
+    numbers: el("div", null),
+  };
+  ui.speed.value = String(speed);
+  put(byId("stage"),
+    el("div", { class: "bar" }, ui.mode, ui.clock),
+    ui.town.canvas,
+    el("div", { class: "bar" }, ui.play, el("label", { for: "speed" }, "Speed"), ui.speed, ui.back, ui.slider),
+    el("div", { class: "talk" }, ui.now, ui.quiet));
+  put(byId("live"),
+    ui.intro,
+    ui.numbers,
+    el("h2", null, "This situation, step by step"), ui.journey,
+    el("h2", null, "What happened"), ui.chooser, ui.lines);
+}
+
+/** Everything that follows the time bar. */
+function drawMoment() {
+  if (!ui) return;
+  const all = times();
+  if (following) moment = over() ? all.at(-1) ?? null : present();
+  const at = moment ?? 0;
+  const s = townState(list(data.log), at, list(data.cases));
+  drawTown(ui.town, s);
+  const live = following && !over();
+  put(ui.mode, live ? "Live" : `Replay of a real run, ${speed}x`);
+  put(ui.clock, moment === null ? "No time recorded yet" : `Showing ${clock(moment)}`);
+  put(ui.play, timer ? "Pause" : "Play");
+  ui.back.setAttribute("class", following || over() ? "hidden" : "");
+  if (all.length) {
+    ui.slider.setAttribute("min", all[0]);
+    ui.slider.setAttribute("max", all.at(-1));
+    ui.slider.value = String(at);
+    ui.slider.setAttribute("aria-valuetext", clock(at));
+  }
+  const notes = [
+    skipped,
+    s.lastAt !== null && !s.finished && at - s.lastAt > 30_000 ? `Nothing new in the log since ${clock(s.lastAt)}.` : "",
+    s.back && !s.dark && s.active ? `Lights back on after ${counted(num(s.back.seconds) ?? 0, "second", "seconds")}.` : "",
+    s.carried ? `Carried on from: ${STEP_NAMES[s.carried.step] || "the last saved step"}.` : "",
+    num(data.logTotal) > list(data.log).length && list(data.log).length >= 4000 ? "Only the newest part of the run is shown here; the download has all of it." : "",
+  ].filter(Boolean).join(" ");
+  put(ui.quiet, notes);
+  const seen = list(data.log).filter((l) => Date.parse(l.at) <= at).length;
+  const key = `${seen}|${filter}|${raw.length}`;
+  if (key !== drawn) {
+    drawn = key;
+    put(ui.journey, journey(s));
+    // kept while it can be, so that an open list does not close as the log grows
+    const choices = `${filter}|${list(data.functions)}`;
+    if (ui.choices !== choices) put(ui.chooser, filterChooser("filter"));
+    ui.choices = choices;
+    put(ui.lines, logList(sentences(at).filter((e) => matches(e.line, filter)), 200));
+  }
+}
+
+function drawLive() {
+  if (!ui) buildLive();
+  const what = data.project ? str(data.project) : "a tax calculator";
+  put(ui.intro, `Every night, a crew of AI agents looks for situations nobody thought about in ${what}, works out the right answer from the official rules, and checks it against the code.`);
+  put(ui.now, rightNow());
+  put(ui.numbers, numbers());
+  drawn = "";
+  drawMoment();
+}
+
+/* The Log view */
+
+function drawLog() {
+  const focused = document.activeElement?.id;
+  const published = Date.parse(str(data.publishedAt));
+  const total = num(data.logTotal) ?? 0;
+  const available = LIVE ? data.logAvailable === true : total > 0;
+  const last = list(data.log).at(-1);
+  const fresh = LIVE
+    ? Number.isNaN(published) ? "" : `This is the copy published at ${clock(published)}.`
+    : last ? `The file holds every line written so far; the newest is from ${clock(last.at)}.` : "";
+  fill("log",
+    el("h1", null, "Log: everything that happened"),
+    available
+      ? el("p", null, el("a", { href: LIVE ? LIVE_DATA.replace(/data\.json$/, "log.jsonl") : "/log.jsonl", download: "log.jsonl", id: "download" }, "Download log (.jsonl)"), " ", el("span", { class: "note" }, fresh))
+      : el("p", { class: "note" }, "The log is not available to download."),
+    filterChooser("filter-all"),
+    logList(sentences(Infinity).filter((e) => matches(e.line, filter)), 500),
+  );
+  if (focused === "filter-all") byId(focused)?.focus();
+}
+
+/* Findings */
+
+const GROUPS_OF_FINDINGS = [
+  ["bugs", "Possible bugs", "The code disagrees with all three witnesses. You decide."],
+  ["questions", "Questions", "The witnesses disagree with each other."],
+  ["confirmed", "Confirmed", "The code matches the rules. A test now protects it."],
+  ["silent", "The rules don't say", "No answer could be backed by a written rule."],
+  ["wrong", "Went wrong", "The crew could not finish these."],
+];
+let openCase = "";
+let shownCases = "";
+
+function groupOf(r) {
+  if (r.outcome === "differs") return "bugs";
+  if (r.outcome === "split" || r.status === "question") return "questions";
+  if (r.outcome === "no-rule" || r.status === "gap") return "silent";
+  // matching but odd: a person has to look, so it is not called confirmed
+  if (r.status === "needs-approval" && !r.prUrl) return "questions";
+  return r.outcome === "match" || r.status === "merged" || r.status === "checked" ? "confirmed" : "wrong";
+}
+
+/** The compared value at its dotted path, as src/compare.ts picks it. */
+function codeSays(r) {
+  const real = obj(r.real);
+  if (real.status === "error") return `an error: ${str(real.message)}`;
+  if (real.status !== "value") return real.status === "timeout" ? "nothing: it took too long" : "not recorded";
+  let value = real.value;
+  const field = str(obj(r.case).field);
+  for (const key of field ? field.split(".") : []) value = isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+  return value === undefined ? "nothing" : figure(value, pounds());
+}
+
+function oneSentence(id, r) {
+  const said = [...new Set(list(r.answers).filter((a) => obj(a).status === "answer").map((a) => figure(a.value, pounds())))];
+  const about = capital(thing(id));
+  const group = groupOf(r);
+  if (group === "bugs") return `${about}: the code gives ${codeSays(r)}, the witnesses say ${said.join(" or ")}.`;
+  if (group === "questions") return said.length > 1 ? `${about}: the witnesses answered ${said.join(" and ")}.` : `${about}: the code gives ${codeSays(r)}, which looks odd and needs a person.`;
+  if (group === "confirmed") return `${about}: the code gives ${codeSays(r)}, as the rules say.`;
+  if (group === "silent") return `${about}: the written rules do not settle it.`;
+  return `${about}: this could not be finished.`;
+}
+
+function next(r) {
+  if (r.status === "merged") return "Tirion wrote a test, SonarQube's check passed it and it was added to the code.";
+  if (r.status === "question") return "Saved as a question for you.";
+  if (r.status === "gap") return "Listed as something the written rules leave open. No test was written.";
+  if (r.status === "checked") return "No test was added to the code.";
+  if (r.status === "failed") return "Something went wrong, so nothing was added. The raw data says what.";
+  if (r.status === "needs-approval") return r.prUrl ? "A change is offered and waits for you. Nothing has been added to the code." : "It waits for you. Nothing has been added to the code.";
+  return "Not recorded.";
+}
+
+const link = (url, id) => {
+  if (typeof url !== "string" || !url) return "None";
+  return url.startsWith("https://github.com/") ? el("a", { href: url, rel: "noreferrer", id }, url) : url;
+};
+
+function detail({ id, record, source }) {
+  const r = obj(record);
+  const c = known.get(id);
+  const why = obj(source).why;
+  return el("div", null,
+    el("h3", null, "The situation"),
+    el("p", null, c ? `${functionWords(c.fn)}: ${inputWords(c.input, pounds())}.` : "Not recorded."),
+    obj(source).source === "boundary" ? el("p", { class: "note" }, "Picked because it sits at a known limit.")
+      : obj(source).team ? el("p", { class: "note" }, `Found by ${teamWords(source.team)}`, why ? `: ${str(why)}` : "") : null,
+    el("h3", null, "What the code gave"), el("p", null, capital(codeSays(r))),
+    el("h3", null, "What each witness said"),
+    el("div", { class: "answers" }, list(r.answers).map((answer, i) => {
+      const a = obj(answer);
+      return el("div", null,
+        el("h4", null, `Witness ${i + 1}`),
+        el("p", null, a.status === "answer" ? figure(a.value, pounds()) : "Not enough information"),
+        a.quote ? [el("p", { class: "note" }, "The rule it quoted:"), el("blockquote", null, str(a.quote))] : null,
+        el("p", null, str(a.reason)));
+    })),
+    list(r.answers).length ? null : el("p", { class: "note" }, "No answers recorded."),
+    el("h3", null, "What happened next"), el("p", null, next(r)),
+    el("h3", null, "Links"), el("p", null, "Proposed change on GitHub: ", link(r.prUrl, `pr-${id}`)),
+    el("details", null, el("summary", null, "Raw data"), el("pre", null, JSON.stringify({ id, record, source }, null, 2))));
+}
+
+/** After a refresh: redrawn only when the cases changed, so that opened raw data stays open. */
+function refreshFindings() {
+  const now = JSON.stringify([data.cases, data.project]);
+  if (now === shownCases) return;
+  shownCases = now;
+  drawFindings();
+}
+
+function drawFindings() {
+  const all = list(data.cases).map(obj);
+  const item = (c) => {
+    const open = openCase === c.id;
+    return el("li", null,
+      el("button", { type: "button", class: "case", id: `case-${c.id}`, "aria-expanded": String(open), onclick: () => { openCase = open ? "" : c.id; drawFindings(); } },
+        oneSentence(c.id, obj(c.record))),
+      open ? detail(c) : null);
+  };
+  fill("findings",
+    el("h1", null, "What the crew found"),
+    GROUPS_OF_FINDINGS.map(([key, title, meaning]) => {
+      const mine = all.filter((c) => c.record && groupOf(obj(c.record)) === key);
+      if (key === "wrong" && !mine.length) return null;
+      return [el("h2", null, `${title} (${mine.length})`), el("p", { class: "note" }, meaning),
+        mine.length ? el("ul", { class: "plain" }, mine.map(item)) : el("p", null, "None so far.")];
+    }),
+    all.some((c) => !c.record) ? el("p", { class: "note" }, `Records that cannot be read: ${all.filter((c) => !c.record).length}.`) : null,
+  );
+}
+
+/** A letter at Your door leads to its case. */
+function openFinding(e, id) {
+  e.preventDefault();
+  openCase = id;
+  drawFindings();
+  location.hash = "findings";
+  show();
+  byId(`case-${id}`)?.focus();
+}
+
+/* Morning report */
+
+/** Bold only; everything else stays as written. */
+function inline(text) {
+  const parts = [];
+  let from = 0;
+  // by hand: a regex rescans the whole line from every unclosed "**"
+  for (;;) {
+    const open = text.indexOf("**", from);
+    const close = open < 0 ? -1 : text.indexOf("**", open + 3);
+    if (close < 0) break;
+    parts.push(text.slice(from, open), el("strong", null, text.slice(open + 2, close)));
+    from = close + 2;
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
+const cells = (line) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+
+function markdown(source) {
+  const out = [];
+  const lines = source.split(/\r?\n/);
+  // one space only, the rest trimmed later: "\s+(.*)" can backtrack for long
+  const item = /^\s*([-*]|\d+\.)\s(.*)$/;
+  const starts = (line) => /^(#{1,6}\s|\s*\||```)/.test(line) || item.test(line);
+  for (let i = 0; i < lines.length; ) {
+    const line = lines[i];
+    const heading = line.match(/^(#{1,6})\s(.*)$/);
+    if (!line.trim()) i++;
+    else if (heading) {
+      out.push(el(`h${Math.min(heading[1].length, 4)}`, null, inline(heading[2].trimStart())));
+      i++;
+    } else if (line.startsWith("```")) {
+      const code = [];
+      for (i++; i < lines.length && !lines[i].startsWith("```"); i++) code.push(lines[i]);
+      i++;
+      out.push(el("pre", null, code.join("\n")));
+    } else if (/^\s*\|/.test(line)) {
+      const rows = [];
+      for (; i < lines.length && /^\s*\|/.test(lines[i]); i++) rows.push(cells(lines[i]));
+      const body = rows.slice(1).filter((r) => !r.every((c) => /^:?-+:?$/.test(c)));
+      out.push(table(rows[0].map(inline), body.map((r) => row(r.map(inline)))));
+    } else if (item.test(line)) {
+      const ordered = /^\s*\d/.test(line);
+      const items = [];
+      for (; i < lines.length && item.test(lines[i]); i++) items.push(el("li", null, inline(lines[i].match(item)[2].trimStart())));
+      out.push(el(ordered ? "ol" : "ul", null, items));
+    } else {
+      const para = [line];
+      for (i++; i < lines.length && lines[i].trim() && !starts(lines[i]); i++) para.push(lines[i]);
+      out.push(el("p", null, inline(para.join(" "))));
+    }
+  }
+  return out;
+}
+
+function drawReport() {
+  fill("report", typeof data.report === "string"
+    ? markdown(data.report)
+    : [el("h1", null, "Morning report"), el("p", { class: "note" }, "No report has been written yet. It is written when the night ends.")]);
+}
+
+/* How it works */
+
+const level = (n) => (n <= 0 ? 0 : n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : n <= 11 ? 5 : 6);
+
+/** Functions as rows, ways of looking as columns; `count` maps "function|angle" to situations found there. */
+function regionMap(count, marks, angles = list(data.angles)) {
+  // an angle of "" is the one column of a design that has none
+  return table(
+    ["What is worked out", ...angles.map((a) => (a ? capital(ANGLE_WORDS[a] || a) : "Different situations"))],
+    list(data.functions).map((fn) =>
+      el("tr", null,
+        el("th", { scope: "row" }, functionWords(fn)),
+        angles.map((angle) => {
+          const n = count.get(`${fn}|${angle}`) || 0;
+          const here = (marks && marks.get(`${fn}|${angle}`)) || [];
+          return el("td", { class: `l${level(n)}`, "aria-label": `${functionWords(fn)}${angle ? `, ${ANGLE_WORDS[angle] || angle}` : ""}: ${counted(n, "situation", "situations")}${here.length ? `, now ${here.join(" and ")}` : ""}` },
+            String(n), here.length ? el("span", { class: "mark" }, here.join(", ")) : null);
+        }))),
+    "map",
+  );
+}
+
+function lookedSoFar() {
+  const p = obj(data.progress);
+  const count = new Map(list(p.coverage).map(obj).map((s) => [`${s.targetId}|${s.angle}`, num(s.keys) || 0]));
+  const marks = new Map();
+  for (const [name, team] of Object.entries(obj(p.teams))) {
+    const key = `${obj(team).targetId}|${obj(team).angle}`;
+    marks.set(key, [...(marks.get(key) || []), teamWords(name)]);
+  }
+  return regionMap(count, marks);
+}
+
+const STEPS_OF_A_NIGHT = [
+  ["Find an odd situation", "Four scouts (AI agents) suggest them. Our program, without AI, adds situations at known limits."],
+  ["Run the code", "Our program runs the real code on that situation, shut off from the network and your files."],
+  ["Ask what the rules say", "Three witnesses (AI agents) each work it out alone from the written rules, and quote the rule used."],
+  ["Compare, then write a test", "Our program compares the answers with the code. When all three agree, Tirion (a coding agent) writes a test, or a possible fix."],
+  ["Check, then decide", "SonarQube checks the change. A test that passes every check is added. A fix always waits for you."],
+];
+
+function howParts() {
+  return [
+    el("h1", null, "How it works"),
+    el("ol", null, STEPS_OF_A_NIGHT.map(([what, who]) => el("li", null, el("strong", null, what), ". ", who))),
+    el("h2", null, "Why the witnesses never see the code"),
+    el("p", null, "A witness that had read the code could repeat its mistakes. Kept away from it, a witness can only go by the written rules, so it can notice where the code does something else."),
+    el("h2", null, "Agreement is a clue, not proof"),
+    el("p", null, "Three AI witnesses can be wrong in the same way, and a rule can itself be wrong. When they agree, that is a good reason to look, not a verdict. A person decides."),
+    el("h2", null, "Where the crew has looked so far"),
+    el("p", null, "Each row is one thing the code works out and each column one way of looking for odd situations. A number is how many different situations were found there; brighter means more."),
+    lookedSoFar(),
+  ];
+}
+
+/* The swarm tests */
+
+let run = 1;
+let test = 0;
+let frame = null; // null shows every call
+let swarmTimer = 0;
+
+const chosen = () => obj(list(data.tests)[test]);
+const runLines = () => list(chosen().suggestions).filter((l) => l.run === run);
+
+/** The chosen test's designs as [name, title]; summary.json is only there once a test has ended. */
+function designs() {
+  const names = new Set([...Object.keys(obj(obj(chosen().summary).swarms)), ...list(chosen().suggestions).map((l) => l.swarm)]);
+  const second = names.has("guided");
+  const titles = {
+    together: second ? "Ordinary swarm" : "Ordinary swarm: sharing ideas",
+    plain: "Plain swarm: message board",
+    apart: "Rashomon: working apart",
+    guided: "Rashomon, second design",
+  };
+  return DESIGNS.filter((name) => names.has(name)).map((name) => [name, titles[name]]);
+}
+
+/** Functions visited in one run; older summaries do not hold it, so it is counted from the calls. */
+function visited(swarm, values) {
+  const of = (n) => new Set(list(chosen().suggestions).filter((l) => l.swarm === swarm && l.run === n && !l.status).map((l) => l.targetId)).size;
+  return num(values.functions) ?? (of(values.run) || null);
+}
+
+/** A design's averages: situations, share of repeats and functions visited. */
+function measured(swarm) {
+  const mine = obj(obj(obj(chosen().summary).swarms)[swarm]);
+  const mean = obj(mine.mean);
+  const counts = list(mine.runs).map((r) => visited(swarm, obj(r))).filter((n) => n !== null);
+  const functions = num(mean.functions) ?? (counts.length ? counts.reduce((a, b) => a + b, 0) / counts.length : null);
+  return { regions: num(mean.regions), repeats: num(mean.repeatShare), functions };
+}
+function lastCall(lines) {
+  const done = new Set(lines.filter((l) => l.status).map((l) => l.call));
+  return Math.max(0, ...[...done].filter(Number.isInteger));
+}
+
+function swarmCounts(lines, swarm, upTo) {
+  const mine = lines.filter((l) => l.swarm === swarm);
+  const finished = new Set(mine.filter((l) => l.status).map((l) => l.call));
+  const count = new Map();
+  for (const l of mine) {
+    if (l.status || l.isNew !== true || l.call > upTo || !finished.has(l.call)) continue;
+    const key = `${l.targetId}|${swarm === "plain" ? "" : l.angle}`;
+    count.set(key, (count.get(key) || 0) + 1);
+  }
+  return count;
+}
+
+const round = (n) => String(Math.round(n * 100) / 100);
+const percent = (n) => `${(n * 100).toFixed(1)}%`;
+
+function headline() {
+  const names = designs().map(([name]) => name);
+  const [other, ours] = [names[0], names[names.length - 1]];
+  const a = measured(ours);
+  const b = measured(other);
+  if (names.length < 2 || a.regions === null || b.regions === null) return "The comparison has not run yet";
+  // compared as shown, so two numbers that read the same are never called different
+  const part = (key, show, more, less, same) => {
+    if (a[key] === null || b[key] === null) return null;
+    const [x, y] = [show(a[key]), show(b[key])];
+    const word = x === y ? same : Number.parseFloat(x) > Number.parseFloat(y) ? more : less;
+    return `${word} (${x} against ${y})`;
+  };
+  const parts = [
+    part("regions", round, `found more different situations than ${SUBJECTS[other]}`, `found fewer different situations than ${SUBJECTS[other]}`, `found as many different situations as ${SUBJECTS[other]}`),
+    part("repeats", percent, "had more repeats", "had fewer repeats", "had the same share of repeats"),
+    part("functions", round, "visited more functions", "visited fewer functions", "visited as many functions"),
+  ].filter(Boolean);
+  const said = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  const result = `${capital(SUBJECTS[ours])} ${said}, on average`;
+  return obj(chosen().summary).status === "incomplete" ? `${result} (incomplete comparison)` : result;
+}
+
+function stop() {
+  clearInterval(swarmTimer);
+  swarmTimer = 0;
+}
+
+function play() {
+  const last = lastCall(runLines());
+  if (reduced.matches) {
+    // No animation: each press shows one more call.
+    frame = frame === null || frame >= last ? Math.min(1, last) : frame + 1;
+  } else if (swarmTimer) {
+    stop();
+  } else {
+    if (frame === null || frame >= last) frame = 0;
+    swarmTimer = setInterval(() => {
+      frame++;
+      if (frame >= lastCall(runLines())) stop();
+      drawSwarms();
+    }, 500);
+  }
+  drawSwarms();
+}
+
+function results() {
+  const measures = [["regions", "Different situations"], ["squares", "Places on the map visited"], ["repeatShare", "Share of repeats"], ["topFunctionShare", "Share in most used function"], ["functions", "Functions visited"]];
+  const rows = [];
+  for (const [swarm, title] of designs()) {
+    const mine = obj(obj(obj(chosen().summary).swarms)[swarm]);
+    const runs = list(mine.runs).map((r) => [`Run ${str(obj(r).run)}`, { ...obj(r), functions: visited(swarm, obj(r)) }]);
+    if (isObject(mine.mean)) runs.push(["Average", { ...mine.mean, functions: measured(swarm).functions }]);
+    for (const [name, values] of runs) {
+      rows.push(row([title.split(":")[0], name, ...measures.map(([key]) => {
+        const n = num(values[key]);
+        if (n === null) return "-";
+        return key.endsWith("Share") ? percent(n) : round(n);
+      })]));
+    }
+  }
+  return rows.length ? table(["Swarm", "Run", ...measures.map((m) => m[1])], rows) : null;
+}
+
+function swarmParts() {
+  if (!list(data.tests).length) return null;
+  const lines = runLines();
+  const last = lastCall(lines);
+  const shown = frame === null ? last : Math.min(frame, last);
+  const chooser = el("select", { id: "run", onchange: (e) => { stop(); run = Number(e.target.value); frame = null; drawSwarms(); } },
+    [1, 2, 3].map((n) => el("option", { value: n }, `Run ${n}`)));
+  chooser.value = String(run);
+  const tests = list(data.tests);
+  const which = el("select", { id: "test", onchange: (e) => { stop(); test = Number(e.target.value); frame = null; drawSwarms(); } },
+    tests.map((t, i) => el("option", { value: i }, `Test ${num(obj(t).n) ?? i + 1}`)));
+  which.value = String(test);
+  return [
+    el("h2", null, "Our tests of how to share out the search"),
+    el("p", null, "A swarm is a group of agents searching at once. We compared ways of organising one."),
+    el("h3", null, headline()),
+    el("div", { class: "bar" },
+      tests.length > 1 ? [el("label", { for: "test" }, "Test"), which] : null,
+      el("label", { for: "run" }, "Run"), chooser,
+      el("button", { id: "play", type: "button", onclick: play, disabled: last ? null : "" },
+        reduced.matches ? "Next call" : swarmTimer ? "Pause" : "Play"),
+      el("span", null, last ? `Call ${shown} of ${last}` : "No calls recorded for this run")),
+    el("div", { class: "maps" }, designs().map(([swarm, title]) =>
+      el("div", null, el("h3", null, title), regionMap(swarmCounts(lines, swarm, shown), null, swarm === "plain" ? [""] : undefined)))),
+    results(),
+    el("p", null, "Three runs are a demonstration, not proof.",
+      designs().some(([name]) => name === "apart") ? " Our swarm also uses the count of situations to notice repeats, so read the other measures too." : null),
+  ];
+}
+
+function drawSwarms() {
+  fill("how", howParts(), swarmParts(), witnessTest());
+}
+
+// summary.json does not name the groups; these are the names in src/witness-run.ts
+const GROUPS = { A: "three Haiku 5.5", B: "Opus 5.6, Sonnet 5.6, Fable 5.2" };
+
+/** Test 3: did witnesses that saw each other's answers go wrong together more often? */
+function witnessTest() {
+  const summary = obj(data.witness);
+  const groups = obj(summary.groups);
+  const said = [];
+  const rows = [];
+  let incomplete = false;
+  for (const [name, models] of Object.entries(GROUPS)) {
+    const group = obj(groups[name]);
+    const part = (round, measure) => {
+      const s = obj(obj(obj(group.rounds)[round])[measure]);
+      const [count, of] = [num(s.count), num(s.of)];
+      if (count === null || of === null) return null;
+      return { ratio: of ? count / of : 0, text: of ? `${percent(count / of)} (${count} of ${of})` : "none (0 of 0)" };
+    };
+    const [sealed, shared] = [part("sealed", "allSameWrong"), part("shared", "allSameWrong")];
+    if (!sealed || !shared) continue;
+    const verdict = group.couldNotTell
+      ? `the test could not tell (only ${str(group.sealedWrong)} sealed answers were wrong)`
+      : shared.ratio > sealed.ratio
+        ? "higher when shared, which supports keeping them apart"
+        : `${shared.ratio === sealed.ratio ? "equal" : "lower"} when shared, which does not support keeping them apart`;
+    said.push(`in group ${name} (${models}) ${sealed.text} sealed and ${shared.text} shared, so ${verdict}`);
+    rows.push(row([name, "All three give the same wrong answer", sealed.text, shared.text]));
+    const [a, b] = [part("sealed", "correct"), part("shared", "correct")];
+    if (a && b) rows.push(row([name, "Single answers that are correct", a.text, b.text]));
+    incomplete ||= list(group.unfinished).length > 0 || num(obj(summary.notRun)[name]) > 0;
+  }
+  if (!said.length) return null;
+  return [
+    el("h3", null, "Test 3: should the witnesses see each other's answers?"),
+    el("p", null, `The share of cases where all three witnesses gave the same wrong answer was, ${said.join("; and ")}.`,
+      incomplete ? " This run is incomplete: some cases were not finished." : null),
+    table(["Group", "Measure", "Sealed", "Shared"], rows),
+  ];
+}
+
+/* Tabs and refresh */
+
+function show() {
+  const current = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS[0];
+  for (const view of VIEWS) {
+    const tab = byId(`tab-${view}`);
+    tab.setAttribute("aria-selected", String(view === current));
+    tab.tabIndex = view === current ? 0 : -1;
+    byId(view).hidden = view !== current;
+  }
+  if (data) document.querySelector("main").scrollTop = 0;
+}
+
+VIEWS.forEach((view, i) => {
+  const tab = byId(`tab-${view}`);
+  tab.addEventListener("click", () => (location.hash = view));
+  tab.addEventListener("keydown", (e) => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: VIEWS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = VIEWS[(to + VIEWS.length) % VIEWS.length];
+    location.hash = next;
+    byId(`tab-${next}`).focus();
+  });
+});
+addEventListener("hashchange", show);
+show();
+
+/** How old the public copy is. */
+function banner() {
+  if (!LIVE) return;
+  const at = Date.parse(str(data?.publishedAt));
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));
+  const news = num(obj(data?.progress).finishedAt) !== null
+    ? ". The run has finished"
+    : minutes > 20 ? `. No news for ${minutes} minutes` : "";
+  byId("public").hidden = false;
+  byId("public").textContent = Number.isNaN(at)
+    ? "Public copy, view only."
+    : `Public copy, view only. Last update ${clock(at)}, ${counted(minutes, "minute", "minutes")} ago${news}`;
+}
+
+async function refresh() {
+  try {
+    const response = LIVE
+      ? await fetch(LIVE_DATA, { cache: "no-store", credentials: "omit" })
+      : await fetch("/data", { cache: "no-store" });
+    if (!response.ok) throw new Error("bad response");
+    const next = await response.text();
+    if (next !== raw) {
+      const parsed = JSON.parse(next);
+      if (!isObject(parsed)) throw new Error("bad data");
+      data = parsed;
+      raw = next;
+      // Each view is drawn on its own, so a bad field in one file leaves the others working.
+      for (const draw of [learn, drawLive, refreshFindings, drawReport, drawSwarms, drawLog]) {
+        try {
+          draw();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    } else drawMoment(); // the clock goes on while the log is quiet
+    byId("stale").textContent = "";
+  } catch {
+    byId("stale").textContent = LIVE
+      ? "(cannot read the latest data; showing the last data)"
+      : "(cannot reach the server; showing the last data)";
+  }
+  banner();
+  setTimeout(refresh, LIVE ? 60000 : 5000);
+}
+refresh();
+</script>
+</body>
+</html>
