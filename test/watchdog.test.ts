@@ -60,6 +60,17 @@ test("five quick ends in a row make it wait, and stopping ends it", { timeout: 6
   assert.equal(events("watchdog: child started").length, 5);
 });
 
+test("a log that cannot be written does not end the watchdog", { timeout: 60_000 }, async (t) => {
+  const { root, stop } = setup(t);
+  const script = join(root, "ok.mjs");
+  writeFileSync(script, "process.exit(0);\n");
+  const printed = t.mock.method(console, "error", () => {});
+  await watch({ script, args: [], logFile: join(root, "missing/log.jsonl"), signal: stop.signal });
+  // the child was started and its end awaited
+  assert.equal(printed.mock.callCount(), 2);
+  assert.match(String(printed.mock.calls[0]!.arguments[0]), /Error$/);
+});
+
 test("stopping kills a running child", { timeout: 60_000 }, async (t) => {
   const { root, logFile, stop, events, until } = setup(t);
   const script = join(root, "hang.mjs");

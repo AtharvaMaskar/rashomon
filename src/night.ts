@@ -11,7 +11,7 @@ import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, 
 import { tally, writeReport } from "./report.ts";
 import { rulesFor } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
-import { checkSuggestion, createScout, type ScoutArgs, type Suggestion } from "./scout.ts";
+import { checkSuggestion, createScout, SCOUT_MODEL, UNKNOWN_USD, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
 import { missedLines, newSurvey, restore, surveyStep, type SurveyState } from "./survey.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
@@ -44,6 +44,8 @@ export type NightDeps = {
   targets: TargetFn[];
   now: () => number;
   sleep: (ms: number) => Promise<unknown>;
+  /** Whether GitHub and Anthropic can both be reached. */
+  online: () => Promise<boolean>;
 };
 
 /** Where a case came from. `why` is the scout's own reason. */
@@ -81,11 +83,27 @@ export type NightState = {
 
 const TEAMS = ["team-1", "team-2", "team-3", "team-4"];
 const MINUTE = 60_000;
+const SCOUT_LIMIT = 5 * MINUTE;
 const MAX_STARTS = 6;
 const MAX_TRIED = 150;
 const SWARM_PER_BOUNDARY = 4;
 // ponytail: a generous guess at one scout call, held back for each before a round; a dearer call overshoots by the difference.
 const CALL_USD = 0.1;
+
+async function online(): Promise<boolean> {
+  const reached = await Promise.all(
+    ["https://api.github.com", "https://api.anthropic.com"].map(async (url) => {
+      try {
+        const reply = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+        await reply.body?.cancel();
+        return reply.status < 500;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return reached.every(Boolean);
+}
 
 function realDeps(apiKey: string): NightDeps {
   return {
@@ -96,6 +114,7 @@ function realDeps(apiKey: string): NightDeps {
     targets: HMRC,
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    online,
   };
 }
 
@@ -232,6 +251,25 @@ export async function runNight(
     state.current = { ...work, id, attempts: 0, starts: 0 };
   }
 
+  let offline = false;
+  async function isOnline(): Promise<boolean> {
+    const up = await deps.online();
+    if (!up && !offline) note("waiting for the network");
+    offline = !up;
+    return up;
+  }
+  const waitForNetwork = () => deps.sleep(Math.max(1, Math.min(MINUTE, end - deps.now())));
+
+  /** The pull request a case opened before it failed. */
+  function openedPr(id: string): string | undefined {
+    try {
+      const { url } = JSON.parse(readFileSync(join(stateDir, "cases", id, "open_pr.json"), "utf8"));
+      return typeof url === "string" ? url : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function finishCurrent(): Promise<void> {
     const current = state.current!;
     const { id, targetId, origin } = current;
@@ -262,15 +300,26 @@ export async function runNight(
       if (ran.status === "failed" && ran.real === null) throw new Error(ran.reason);
       done = ran;
     } catch (error) {
-      current.attempts++;
-      const reason = message(error);
-      note("case error", { caseId: id, attempt: current.attempts, reason });
-      persist();
-      if (current.attempts < 3 && current.starts <= MAX_STARTS) {
-        await deps.sleep(current.attempts * 30_000);
+      let reason = message(error);
+      const up = await isOnline();
+      if (!up && deps.now() < end) {
+        // neither a start nor an attempt: the case did not get its chance
+        current.starts--;
+        persist();
+        await waitForNetwork();
         return;
       }
-      done = { status: "failed", reason };
+      if (up) {
+        current.attempts++;
+        note("case error", { caseId: id, attempt: current.attempts, reason });
+        persist();
+        if (current.attempts < 3 && current.starts <= MAX_STARTS) {
+          await deps.sleep((current.attempts === 1 ? 1 : 5) * MINUTE);
+          return;
+        }
+      } else reason = `the network was down when the night ended: ${reason}`;
+      const prUrl = openedPr(id);
+      done = { status: "failed", reason, ...(prUrl ? { prUrl } : {}) };
     }
     const { status, reason, prUrl, outcome } = done;
     const result = { id, targetId, status, reason, ...(outcome ? { outcome } : {}), ...(prUrl ? { prUrl } : {}), origin };
@@ -278,6 +327,31 @@ export async function runNight(
     state.current = null;
     persist();
     note("case finished", { caseId: id, status, reason, ...origin });
+  }
+
+  /** One scout call, given up on after SCOUT_LIMIT whatever the provider does. */
+  async function askScout(args: Parameters<NightDeps["scout"]>[0]): Promise<Suggestion[]> {
+    let late = false;
+    let paid = false;
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_done, fail) => {
+      timer = setTimeout(() => {
+        late = true;
+        if (!paid) args.onCost({ source: "claude", model: SCOUT_MODEL, usd: UNKNOWN_USD });
+        fail(new Error("the scout did not answer within 5 minutes"));
+      }, SCOUT_LIMIT);
+    });
+    // ponytail: what a given-up call reports afterwards is dropped; the guess stands for it.
+    const counted = (cost: Cost) => {
+      if (late) return;
+      paid = true;
+      args.onCost(cost);
+    };
+    try {
+      return await Promise.race([deps.scout({ ...args, onCost: counted }), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** The four teams ask at the same time; their answers are then applied in team order, so arrival order does not matter. */
@@ -303,7 +377,7 @@ export async function runNight(
           const code = missed.length
             ? `${source}\n\nPlanted bugs that the existing tests did not notice:\n${missed.join("\n")}`
             : source;
-          const suggestions = await deps.scout({
+          const suggestions = await askScout({
             target: t,
             angle,
             rules,
@@ -326,6 +400,13 @@ export async function runNight(
         }
       }),
     );
+
+    // a round lost to the network changes nothing and is asked again
+    if (calls.every((call) => "failed" in call) && !(await isOnline())) {
+      await waitForNetwork();
+      return;
+    }
+    offline = false;
 
     // From here to persist() nothing waits: a kill leaves the whole round done or not done.
     const at = deps.now();

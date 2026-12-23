@@ -446,6 +446,16 @@ test("attempts cut off by a kill do not count, up to five of them", async (t) =>
   assert.ok(!effects(over.root).includes("write_test"));
 });
 
+test("a Tirion run lost to a kill is guessed at once", async (t) => {
+  const { root, target } = setup(t);
+  leftBehind(root, target, "attempts", { count: 1, running: true, pid: 4321 });
+  const seen: number[] = [];
+  const run = () => runCase({ ...options(root, target), onCost: (c) => seen.push(c.usd), deps: fakes(root) });
+  assert.equal((await run()).status, "merged");
+  await run();
+  assert.deepEqual(seen, [0.1]);
+});
+
 test("a running jest is noted on disk, and one left by a kill is stopped", async (t) => {
   const { root, target, run } = setup(t);
   const dir = leftBehind(root, target, "jest-pid", 4321);

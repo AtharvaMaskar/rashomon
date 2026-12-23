@@ -28,7 +28,13 @@ export async function watch({
   longWaitMs = 300_000,
   quickMs = 60_000,
 }: WatchOptions): Promise<void> {
-  const note = (event: string, details: object = {}) => log(logFile, { event: `watchdog: ${event}`, ...details });
+  const note = (event: string, details: object = {}) => {
+    try {
+      log(logFile, { event: `watchdog: ${event}`, ...details });
+    } catch (error) {
+      console.error(`watchdog: the log could not be written: ${error instanceof Error ? error.name : "error"}`);
+    }
+  };
   let quick = 0;
   while (!signal.aborted) {
     const started = Date.now();

@@ -146,6 +146,24 @@ test("a refused reply is still costed", async () => {
   assert.ok(seen[0]!.usd >= 4, String(seen[0]!.usd));
 });
 
+test("a failed witness call without usage is guessed at, unless the API refused it", async () => {
+  const cost = async (error: Error) => {
+    const providers = WITNESSES.map(({ id }) =>
+      functionModel({
+        id,
+        respond: () => {
+          throw error;
+        },
+      }),
+    );
+    const seen: Cost[] = [];
+    await assert.rejects(createWitnesses({ apiKey: "unused", providers, onCost: (c) => seen.push(c) })(0, request));
+    return seen.map((c) => c.usd);
+  };
+  assert.deepEqual(await cost(new Error("the stream was cut")), [0.15]);
+  assert.deepEqual(await cost(Object.assign(new Error("refused"), { status: 401 })), []);
+});
+
 test("ask runs one tool-less witness per index; two against one is split", async () => {
   const providers = WITNESSES.map(({ id }, i) =>
     functionModel({ id, respond: () => JSON.stringify({ ...reply, valueJson: i === 2 ? "25" : "20" }) }),
