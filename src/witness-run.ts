@@ -253,7 +253,7 @@ export function summarise(lines: Line[]) {
       const mine = lines.filter((l) => l.group === group);
       const answers = mine.filter((l): l is AnswerLine => !isFailed(l));
       const byName = new Map(answers.map((l) => [callName(l), l]));
-      const ids = [...new Set(mine.map((l) => l.case))].sort();
+      const ids = [...new Set(mine.map((l) => l.case))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
       const failed = ids.filter((id) => mine.some((l) => l.case === id && isFailed(l)));
       const three = (id: string, round: Round) =>
         SLOTS.flatMap((witness) => byName.get(callName({ group, case: id, round, witness })) ?? []);
