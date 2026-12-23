@@ -64,7 +64,7 @@ function tirionCost(result: any): Cost {
 }
 
 /** `allowed` maps each path Tirion must change to the only porcelain status it may have. */
-// ponytail: a Tirion run that outlives a crash of this process is never counted.
+// ponytail: a Tirion run that outlives a crash of this process is only guessed at, by the case that started it.
 async function runTirion(
   { workdir, brief, timeoutMs, onSpawn, onCost, run = exec }: Run,
   allowed: Record<string, string>,

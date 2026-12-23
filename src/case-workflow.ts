@@ -376,6 +376,10 @@ export async function runCase({
     if (state.pid) await deps.stopLeftover(state.pid);
     // an attempt cut off by a kill did not fail: it is counted apart
     if (state.running) {
+      // a pid still on file: Tirion was running and its cost was never reported
+      // ponytail: a guess, and none for a case the night gives up without running it again
+      if (state.pid) onCost?.({ source: "tirion", model: "unknown", usd: 0.1 });
+      delete state.pid;
       state.count--;
       state.interrupted = (state.interrupted ?? 0) + 1;
       state.running = false;
@@ -397,7 +401,11 @@ export async function runCase({
           workdir,
           expectedFile: file,
           timeoutMs: 15 * MINUTE,
-          onCost,
+          onCost: (cost: Cost) => {
+            onCost?.(cost);
+            delete state.pid;
+            save(attempts, state);
+          },
           onSpawn: (pid: number) => {
             state.pid = pid;
             save(attempts, state);

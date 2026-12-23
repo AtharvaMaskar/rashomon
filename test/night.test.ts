@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { scriptedModel } from "@future-agi/omega-core/testing";
+import { functionModel, scriptedModel } from "@future-agi/omega-core/testing";
 import { createScout } from "../src/scout.ts";
 import { parseConfig, readLog, runNight, type NightDeps } from "../src/night.ts";
 import { createSpend, type Cost } from "../src/spend.ts";
@@ -158,7 +158,7 @@ test("three errors make a failed case and the night goes on", async (t) => {
     runCase,
     sleep: async (ms) => void (waits.push(ms), (clock.at += ms)),
   });
-  assert.deepEqual(waits.slice(0, 2), [30_000, 60_000]);
+  assert.deepEqual(waits.slice(0, 2), [60_000, 300_000]);
   assert.equal(events("case error").length, 3);
   assert.equal(state.results[0]!.status, "failed");
   assert.ok(state.results.length > 1);
@@ -235,6 +235,102 @@ test("an error outside a case does not end the night", async (t) => {
   const state = await runNight(makeConfig(root), deps);
   assert.ok(events("error").some((e) => e.reason === "scout down"));
   assert.ok(state.results.length > 1);
+});
+
+test("a scout that never answers is given up after 5 minutes, at a guessed price", { timeout: 10_000 }, async (t) => {
+  const { root, events } = setup(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let calls = 0;
+  const { clock, deps } = fakeDeps({
+    scout: () => {
+      if (++calls % 4 === 0) {
+        setImmediate(() => {
+          clock.at += 5 * 60_000;
+          t.mock.timers.tick(5 * 60_000);
+        });
+      }
+      return new Promise<never>(() => {});
+    },
+  });
+  const config = makeConfig(root, { hours: 0.1 });
+  await runNight(config, deps);
+  assert.equal(events("scout").filter((e) => e.failed).length, calls);
+  assert.ok(calls >= 4);
+  assert.ok(Math.abs(createSpend(config.spendFile, 10).total() - calls * 0.05) < 1e-9);
+  assert.equal(events("finished").length, 1);
+});
+
+test("a 10-minute outage costs no case its attempts", async (t) => {
+  const { root, events } = setup(t);
+  const { clock, deps } = fakeDeps();
+  const back = clock.at + 10 * 60_000;
+  const down = () => clock.at < back;
+  const state = await runNight(makeConfig(root), {
+    ...deps,
+    online: async () => !down(),
+    runCase: async (args) => {
+      if (down()) throw new Error("fetch failed");
+      return deps.runCase(args);
+    },
+    scout: async () => {
+      if (down()) throw new Error("fetch failed");
+      return [];
+    },
+  });
+  assert.equal(events("waiting for the network").length, 1);
+  assert.equal(events("case error").length, 0);
+  assert.ok(state.results.length > 0);
+  assert.ok(state.results.every((r) => r.status === "checked"));
+});
+
+test("a network still down when the night ends ends the night", async (t) => {
+  const { root, events } = setup(t);
+  const { deps } = fakeDeps({
+    online: async () => false,
+    scout: async () => spread(),
+    runCase: async () => {
+      throw new Error("fetch failed");
+    },
+  });
+  const state = await runNight(makeConfig(root), deps);
+  assert.equal(events("waiting for the network").length, 1);
+  assert.equal(state.results.length, 1);
+  assert.match(state.results[0]!.reason, /network was down/);
+});
+
+test("a case given up after its pull request was opened keeps the link", async (t) => {
+  const { root } = setup(t);
+  const url = "https://github.com/me/fork/pull/7";
+  const { deps } = fakeDeps();
+  const state = await runNight(makeConfig(root, { hours: 0.1 }), {
+    ...deps,
+    runCase: async (args) => {
+      const { case: theCase } = finished({ ...args, stateDir: join(root, "elsewhere") });
+      writeFileSync(join(args.stateDir, theCase.id, "open_pr.json"), JSON.stringify({ url }));
+      throw new Error("gate: no answer");
+    },
+  });
+  assert.equal(state.results[0]!.status, "failed");
+  assert.equal(state.results[0]!.prUrl, url);
+});
+
+test("a failed scout call is guessed at unless the API refused it or was never reached", async () => {
+  const cost = async (error: Error) => {
+    const provider = functionModel({
+      id: "scripted",
+      respond: () => {
+        throw error;
+      },
+    });
+    const costs: Cost[] = [];
+    const suggest = createScout({ providers: [provider], model: "scripted", onCost: (c) => costs.push(c) });
+    await assert.rejects(suggest({ target: TARGETS[0]!, angle: "money", rules: "", code: "", tried: [] }));
+    return costs.map((c) => c.usd);
+  };
+  assert.deepEqual(await cost(new Error("the stream was cut")), [0.05]);
+  assert.deepEqual(await cost(Object.assign(new Error("refused"), { status: 529 })), []);
+  const refused = Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
+  assert.deepEqual(await cost(new TypeError("fetch failed", { cause: refused })), []);
 });
 
 test("scout replies are priced", async () => {
@@ -326,6 +422,8 @@ test("one failed call does not lose the others'", { timeout: 10_000 }, async (t)
 });
 
 test("a round cut off by a kill runs again: nothing is added twice and the spending stays", async (t) => {
+  // the abandoned round would hold its real 5-minute timer
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const { root, events } = setup(t);
   const config = makeConfig(root);
   const { clock, deps } = fakeDeps();
@@ -343,6 +441,7 @@ test("a round cut off by a kill runs again: nothing is added twice and the spend
     },
   });
   await threeAnswered;
+  t.mock.timers.reset();
   assert.deepEqual(readState(root).queue, []);
   assert.equal(createSpend(config.spendFile, 10).total(), 0.04);
 

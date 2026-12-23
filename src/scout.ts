@@ -13,6 +13,7 @@ import { ANGLES, type Angle, type Square } from "./map.ts";
 import type { Cost } from "./spend.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
+import { notBilled } from "./witness.ts";
 
 const ANGLE_TEXT: Record<Angle, string> = {
   money:
@@ -155,10 +156,10 @@ type Options = {
 };
 type OnInvalid = (bad: { input: Json; reason: string; why: string }) => void;
 
-const SCOUT_MODEL = "claude-sonnet-5-6";
+export const SCOUT_MODEL = "claude-sonnet-5-6";
 // ponytail: a fixed price, every input token at the cache-write rate, so the spend is never under-counted.
 const PRICE = { input: 2.5, output: 10 };
-const UNKNOWN_USD = 0.05;
+export const UNKNOWN_USD = 0.05;
 
 /** The price of what Omega says a run used, or of an unknown reply. */
 function price(usage: ModelUsage | undefined): number {
@@ -170,7 +171,7 @@ function price(usage: ModelUsage | undefined): number {
 /** The one agent both prompts go to, so model and settings are the same. Returns a function that asks it. */
 function scoutApp({ apiKey, providers, model = SCOUT_MODEL, onCost }: Options) {
   // providerDefaults: false keeps the provider's own server tools, such as web search, off.
-  const used = providers ?? [createProviderFromModel(`anthropic:${model}`, { apiKey, providerDefaults: false })];
+  const used = providers ?? [createProviderFromModel(`anthropic:${model}`, { apiKey, providerDefaults: false, totalTimeoutMs: 180_000 })];
   const app = createOmega({
     providers: used,
     agents: [
@@ -192,9 +193,9 @@ function scoutApp({ apiKey, providers, model = SCOUT_MODEL, onCost }: Options) {
       report(reply.usage);
       return reply.value;
     } catch (error) {
-      // a failed call is counted only when its usage is known
       const usage = (error as { usage?: ModelUsage } | null)?.usage;
-      if (usage) report(usage);
+      // without usage, report() records the guess for an unknown price
+      if (usage || !notBilled(error)) report(usage);
       throw error;
     }
   };
