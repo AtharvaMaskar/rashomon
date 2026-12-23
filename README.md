@@ -15,6 +15,8 @@ In its first 30-minute rehearsal the swarm found a real bug in a published UK ta
 
 One more pound of income adds almost £2,500 of tax. A scout team suggested the case. Three witnesses, working from the official rules, each answered £2,474.33 for the first row. Tirion wrote a fix, and [the pull request](https://github.com/AtharvaMaskar/hmrc-income-tax/pull/5) waits for a person. The log is in [`runs/rehearsal-1`](runs/rehearsal-1).
 
+A second one came from the next rehearsal. The library charges an employee in National Insurance category Z £0 on a salary of £30,000; GOV.UK's table says 2% above the threshold, which is £348.32. Our plain boundary rules raised the case, but the crew filed it under "no written rule", because a fault of ours hid the needed rule from the witnesses. We found it by reading the cases, fixed the fault and asked again: all three witnesses then agreed.
+
 The 6-hour run and the demo video will be linked here.
 
 ## The problem
