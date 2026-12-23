@@ -67,3 +67,22 @@ The night run uses the second design, following the rule set before the test: th
 - We also report the share of suggestions in the most used function.
 - The designs differ in several ways at once, so a difference cannot be put down to the message board alone.
 - Nothing is dropped, rerun or added after seeing results. Spending stops at 5 dollars.
+
+### Test 4: the result
+
+Raw data: [`runs/swarm-comparison-4`](../runs/swarm-comparison-4), including every message on the board.
+
+| Average of 3 runs | Plain swarm, message board | Ours, second design |
+|---|---|---|
+| Different regions reached | 75.67 | **83.67** |
+| Suggestions that were repeats | 18.6% | **3.5%** |
+| Functions visited, out of 15 | 11.33 | **15** |
+| Share of suggestions in the most used function | 13.3% | **10%** |
+
+**By the rule we set beforehand, our design did better:** fewer repeats, more regions and more functions. The plain swarm varied a lot: 7.7% to 30% repeats, and 10 to 14 functions.
+
+**What this does and does not show.** The plain swarm was not told what had been tried, and was not asked to avoid repeats; our design is given both. So this shows the value of the whole design, a shared list of facts plus code that chooses where to look, over agents that only talk. It does not show that talking is harmful. Tests 1 and 2 still stand: agents given the map and the shared list did as well or better when they chose for themselves.
+
+**Taken together:** the shared facts seem to matter most. Who chooses the next place matters less.
+
+Spending was not recorded in this test. Our counter missed streamed replies, a fault found while it ran and since fixed, so its 5 dollar limit was not enforced. From the size of the prompts we estimate about 4.30 dollars. The guided design's figures here are close to those of test 2 (83.67 regions in both), as it was the same design run again.

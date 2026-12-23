@@ -205,7 +205,7 @@ Check Rashomon itself with `npm run check` and `npm test`.
 
 ## What we measured
 
-**Our swarm designs did not win.** We expected scout teams that work apart to beat an ordinary swarm, where agents share everything and choose where to look. We wrote the rules before each test and published the raw data.
+**Our swarm designs did not beat an ordinary swarm that had the same map and shared list. They did beat a plain swarm that had only a message board.** We expected scout teams that work apart to beat an ordinary swarm, where agents share everything and choose where to look. We wrote the rules before each test and published the raw data.
 
 | Average of 3 runs | Test 1: ordinary | Test 1: ours | Test 2: ordinary | Test 2: ours, new design |
 |---|---|---|---|---|
@@ -215,7 +215,7 @@ Check Rashomon itself with `npm run check` and `npm test`.
 - **Test 1:** a tie on the main measure. The ordinary swarm did better on the other three.
 - **Test 2:** by the rule we set beforehand, our new design did not win. It did visit all 15 entries of the library in every run; the ordinary swarm visited 13.
 - **Test 3:** should witnesses see each other's answers? It made no difference to shared mistakes. Three small models gave the same wrong answer in 16.7% of cases, alone or not. The three models we use answered 54 of 54 correctly when alone, on ordinary amounts, so for them the test could not tell.
-- **Test 4:** our design against a plain swarm with only a message board. We chose this opponent after losing twice, and it gets less help than the first one. Still running.
+- **Test 4:** our design against a plain swarm with only a message board. We chose this opponent after losing twice, and it gets less help than the first one. Ours did better on the rule we set beforehand: 3.5% repeats against 18.6%, 83.67 situations against 75.67, and 15 functions visited against 11.33.
 
 The night still uses the design from test 2. Before that test we said we would change only if the ordinary swarm reached at least 10% more situations. It reached 8% more. We also want every part of the library visited. The tests used three teams; the night uses four, all calling at once. We have not compared that version.
 
