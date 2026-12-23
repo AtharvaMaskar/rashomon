@@ -50,6 +50,10 @@ export function writeReport(
   const events = (name: string) => log.filter((entry) => entry.event === name);
   const missed = state.survey.results.filter((r) => r.outcome === "missed");
   const money = `$${spend.totalUsd.toFixed(2)} of $${spend.limitUsd.toFixed(2)}`;
+  const changed = events("changed today")[0]?.functions;
+  const changedLine = Array.isArray(changed)
+    ? [`Changed today, checked first: ${changed.length ? changed.map(quoted).join(", ") : "none of the checked functions"}.`]
+    : [];
 
   const head = (r: NightState["results"][number]) => {
     const record = byId.get(r.id);
@@ -109,6 +113,7 @@ export function writeReport(
     "",
     `${state.results.length} cases: ${done.length} done, ${approval.length} need approval, ${questions.length} need an answer, ${gaps.length} with no rule, ${failed.length} failed.`,
     `Spent ${money}; the target's tests missed ${missed.length} of ${state.survey.results.length} planted bugs.`,
+    ...changedLine,
     "",
     "## Done",
     ...list(done.map((r) => `${head(r)}: ${r.status}, ${quoted(r.reason)}${link(r.prUrl)}`)),

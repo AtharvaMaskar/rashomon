@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Exec, ExecResult } from "../src/exec.ts";
-import { checkPr, findPr, mergePr, openPrOnce, viewPr, waitForChecks } from "../src/github.ts";
+import { checkAccess, checkPr, findPr, mergePr, openPrOnce, useGithubToken, viewPr, waitForChecks } from "../src/github.ts";
 import { GIT_SAFE } from "../src/tirion.ts";
 
 const repo = "me/fork";
@@ -108,6 +108,58 @@ test("the checks are waited for: passed, failed, never finished or not enabled",
   const none = await wait([sonar]);
   assert.deepEqual([none.status, none.slept], ["none", 90_000]);
   assert.equal((await wait([])).status, "none");
+});
+
+test("the token reaches gh and the push only, never a command line or an error text", async (t) => {
+  const token = "not-a-real-token";
+  const before = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "another-login";
+  useGithubToken(token);
+  t.after(() => {
+    useGithubToken("");
+    if (before === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = before;
+  });
+  const seen: { command: string; args: string[]; env: Record<string, string | undefined> }[] = [];
+  let created = false;
+  let origin = "https://github.com/me/fork.git";
+  let pushFails = false;
+  const run: Exec = async (command, args, { env }) => {
+    seen.push({ command, args, env });
+    const line = args.join(" ");
+    if (line.startsWith("pr list")) return reply(JSON.stringify(created ? [pr] : []));
+    if (line.startsWith("pr create")) created = true;
+    if (line.includes("remote get-url")) return reply(origin);
+    if (line.includes("--abbrev-ref")) return reply("rashomon/a");
+    if (pushFails && args.includes("push")) return { ...reply("", 1), stderr: `denied for ${token}` };
+    return reply();
+  };
+  await open(run);
+  assert.ok(seen.some((c) => c.args.includes("push") && c.args.includes("credential.helper=!gh auth git-credential")));
+  for (const { command, args, env } of seen) {
+    const keyed = command === "gh" || args.includes("push");
+    assert.equal(env.GH_TOKEN, keyed ? token : undefined, args.join(" "));
+    assert.equal(env.GITHUB_TOKEN, undefined);
+    assert.ok(!args.join(" ").includes(token));
+  }
+  created = false;
+  pushFails = true;
+  await assert.rejects(open(run), (error: Error) => /denied for \[key\]/.test(error.message) && !error.message.includes(token));
+  origin = "git@github.com:me/fork.git";
+  await assert.rejects(open(run), /https/);
+});
+
+test("the access check only reads, and says what does not work", async () => {
+  const { run, lines } = fake((line) => {
+    if (line.startsWith("gh api")) return reply(JSON.stringify({ permissions: { pull: true, push: false } }));
+    if (line.startsWith("gh pr list")) return reply(JSON.stringify([{ number: 7 }]));
+    return reply("", 1);
+  });
+  const found = await checkAccess(repo, run);
+  assert.equal(found.ok, false);
+  assert.match(found.lines.join("\n"), /works: reading the repository\nworks: reading pull requests\ndoes not work: reading the checks/);
+  assert.match(found.lines.join("\n"), /token may allow less\): pull\n/);
+  assert.deepEqual(lines.map((line) => line.split(" ").slice(0, 3).join(" ")), ["gh api repos/me/fork", "gh pr list", "gh pr view"]);
 });
 
 test("merging an already merged PR succeeds; any other failure does not", async () => {

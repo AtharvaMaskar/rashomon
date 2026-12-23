@@ -1,6 +1,6 @@
 // Adapted from references/omega/examples/cookbook/39-crash-safe-workflow/index.mjs @ 7a8d395b (Apache-2.0)
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -25,7 +25,7 @@ import { dropGiveaways, loadExcerpts } from "./rules.ts";
 import { runTarget } from "./run-target.ts";
 import { waitForGate } from "./sonar.ts";
 import {
-  changes, fixBrief, GIT_SAFE, pickEnv, stopLeftover, testBrief, testFile, writeFix, writeTest, type Cost,
+  changes, fixBrief, GIT_SAFE, LABEL, pickEnv, stopLeftover, testBrief, testFile, writeFix, writeTest, type Cost,
 } from "./tirion.ts";
 import type { Case, Excerpt, Json, Outcome, RunResult, WitnessAnswer, WitnessRequest } from "./types.ts";
 import { WITNESSES, createWitnesses } from "./witness.ts";
@@ -96,10 +96,18 @@ function realPath(path: string): string {
  * Runs a tool of the target under sandbox-exec (macOS only): no network, no Mach services, writes only in `temp` and
  * the `writable` files, and of the home folder only the work copy and Node's installation folder are readable.
  */
-function sandboxed(
+export function sandboxed(
   run: Exec,
-  { workdir, temp, writable = [], command, timeoutMs, onSpawn }:
-    { workdir: string; temp: string; writable?: string[]; command: string[]; timeoutMs: number; onSpawn?: (pid: number) => void },
+  { workdir, temp, writable = [], writeWork = false, command, timeoutMs, onSpawn }: {
+    workdir: string;
+    temp: string;
+    writable?: string[];
+    /** A build writes anywhere in the work copy, except its .git. */
+    writeWork?: boolean;
+    command: string[];
+    timeoutMs: number;
+    onSpawn?: (pid: number) => void;
+  },
 ) {
   const home = realPath(userInfo().homedir);
   const node = realPath(process.execPath);
@@ -112,7 +120,11 @@ function sandboxed(
     NODE: `${home}${sep}`.startsWith(join(install, sep)) ? node : install,
   };
   writable.forEach((file, i) => (params[`FILE${i}`] = join(params.WORK!, file)));
-  const files = writable.map((_file, i) => ` (literal (param "FILE${i}"))`).join("");
+  let files = writable.map((_file, i) => ` (literal (param "FILE${i}"))`).join("");
+  if (writeWork) {
+    params.GIT = join(params.WORK!, ".git");
+    files += ' (subpath (param "WORK"))';
+  }
   // Later rules win. Metadata stays readable because Node stats every parent folder to resolve a path.
   const profile = `(version 1)
 (allow default)
@@ -122,6 +134,7 @@ function sandboxed(
 (allow signal (target same-sandbox))
 (deny file-write*)
 (allow file-write* (subpath (param "TEMP")) (literal "/dev/null")${files})
+${writeWork ? '(deny file-write* (subpath (param "GIT")))' : ""}
 (deny file-read* (subpath (param "HOME")))
 (allow file-read-metadata)
 (allow file-read* (subpath (param "WORK")) (subpath (param "TEMP")) (subpath (param "NODE")))`;
@@ -220,6 +233,14 @@ function save(file: string, value: unknown): void {
 }
 const load = <T>(file: string): T | undefined =>
   existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : undefined;
+
+/** Puts the label on the first line of the test Tirion wrote, unless it is there. */
+function label(file: string): void {
+  // writing through a link would reach outside the work copy
+  if (!lstatSync(file).isFile()) throw new Error("the test is not an ordinary file");
+  const text = readFileSync(file, "utf8");
+  if (text.split("\n", 1)[0]!.trimEnd() !== LABEL) writeFileSync(file, `${LABEL}\n${text}`);
+}
 
 const hash = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
@@ -416,6 +437,7 @@ export async function runCase({
           : await deps.writeTest({ ...options, brief: testBrief(theCase, agreed[0]!.value, quotes) });
         if (written.ok) {
           const files = fix ? [sourceFile, file] : [file];
+          label(join(workdir, file));
           // before hashing: the target's CI checks the formatting
           await deps.format(workdir, files);
           const hashes = Object.fromEntries(files.map((path) => [path, hash(join(workdir, path))]));
@@ -559,6 +581,9 @@ export async function runCase({
     };
     const json = (value: unknown) => fence(JSON.stringify(value, null, 2), "json");
     const body = [
+      // the test's first line, without its comment marks
+      LABEL.slice(3),
+      "",
       `Input of \`${fn.fn}\`:`,
       ...json(input),
       ...(fix ? ["What the code returned:", ...json(result<RunResult>("run_target"))] : []),

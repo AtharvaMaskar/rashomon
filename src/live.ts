@@ -23,7 +23,7 @@ async function git(cwd: string, args: string[]): Promise<string> {
     GIT_COMMITTER_EMAIL: EMAIL,
   };
   // git needs no API key, and an inherited GIT_DIR would point it at another repository
-  for (const key of ["ANTHROPIC_API_KEY", "SONARQUBE_API_KEY", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete env[key];
+  for (const key of ["ANTHROPIC_API_KEY", "SONARQUBE_API_KEY", "RASHOMON_GITHUB_TOKEN", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete env[key];
   const quiet = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
   const done = await exec("git", [...quiet, ...args], { cwd, env, timeoutMs: 60_000 });
   if (done.timedOut) throw new Error(`git ${args.find((a) => !a.startsWith("-"))} took over 60 seconds`);
@@ -130,7 +130,7 @@ async function main() {
     dir: join(NIGHT_DIR, "live-data"),
     remote: await resolveOrigin(fileURLToPath(new URL("..", import.meta.url))),
     minutes,
-    keys: [process.env.ANTHROPIC_API_KEY, process.env.SONARQUBE_API_KEY],
+    keys: [process.env.ANTHROPIC_API_KEY, process.env.SONARQUBE_API_KEY, process.env.RASHOMON_GITHUB_TOKEN],
   });
 }
 

@@ -177,6 +177,29 @@ test("a case killed when one witness of three has answered asks only the other t
   assert.deepEqual(["ask 1", "ask 2", "ask 3", "merge"].map(count), [1, 2, 2, 1]);
 });
 
+test("the test gets the label as its first line, once, and the pull request says the same", async (t) => {
+  const label = "// Expected by AI, not confirmed by a person.";
+  for (const written of ["// a test\n", `${label}\n// a test\n`]) {
+    const { root, run } = setup(t);
+    let body = "";
+    const done = await run({
+      writeTest: async ({ workdir, expectedFile }) => {
+        mkdirSync(join(workdir, "src"), { recursive: true });
+        writeFileSync(join(workdir, expectedFile), written);
+        return { ok: true, files: [expectedFile], costNote: "" };
+      },
+      openPrOnce: async (request) => {
+        body = request.body;
+        return fakes(root).openPrOnce(request);
+      },
+    });
+    assert.equal(done.status, "merged", done.reason);
+    const file = join(root, "state", done.case.id, "work-1", `src/rashomon-${done.case.id}.test.ts`);
+    assert.equal(readFileSync(file, "utf8"), `${label}\n// a test\n`);
+    assert.ok(body.startsWith("Expected by AI, not confirmed by a person.\n"), body);
+  }
+});
+
 test("two attempts at a test, then the case fails", async (t) => {
   const { run } = setup(t);
   let calls = 0;
