@@ -62,23 +62,65 @@ function cases(state: string) {
   });
 }
 
+const LOG_FIELDS = ["at", "event", "step", "caseId", "team", "function", "angle", "status", "ok", "pid", "secondsSinceLast"];
+const MAX_LOG = 4000;
+
+/** A log line cut down to what the town needs. A scout round becomes one line for each team. */
+function reduce(entry: Record<string, unknown>): Record<string, unknown>[] {
+  if (entry.event === "swarm round" && isObject(entry.teams)) {
+    const { teams, ...rest } = entry;
+    return Object.entries(teams).flatMap(([team, square]) => (isObject(square) ? reduce({ ...rest, team, ...square }) : []));
+  }
+  const to = isObject(entry.to) ? entry.to : {};
+  const full: Record<string, unknown> = {
+    ...entry,
+    function: to.targetId ?? entry.targetId ?? entry.function,
+    angle: to.angle ?? entry.angle,
+  };
+  const kept = LOG_FIELDS.filter((key) => ["string", "number", "boolean"].includes(typeof full[key]));
+  return [Object.fromEntries(kept.map((key) => [key, full[key]]))];
+}
+
 /** The night's log: restarts since it first started, and the latest events. progress.json only changes between cases. */
 function night(logFile: string | undefined) {
-  if (!logFile || !existsSync(logFile)) return { restarts: null, events: null };
+  if (!logFile || !existsSync(logFile)) {
+    return { restarts: null, events: null, log: [], logTotal: 0, kills: { n: 0, recovered: 0 } };
+  }
   // ponytail: reads the whole log on every request; fine for one night's log.
   const all = readLog(logFile);
   const mine = all.slice(all.findLastIndex((e) => e.event === "started") + 1);
-  return { restarts: mine.filter((e) => e.event === "restarted").length, events: all.slice(-20) };
+  const kills = all.flatMap((e, i) => (e.event === "watchdog: deliberate kill (chaos)" ? [i] : []));
+  const back = all.findLastIndex((e) => e.event === "restarted" || e.event === "finished");
+  return {
+    restarts: mine.filter((e) => e.event === "restarted").length,
+    events: all.slice(-20),
+    log: all.flatMap(reduce).slice(-MAX_LOG),
+    logTotal: all.length,
+    kills: { n: kills.length, recovered: kills.filter((i) => i < back).length },
+  };
 }
 
-export type Extra = { logFile?: string; witness?: string };
+/** The case the night is on, which has no outcome file yet. */
+function current(state: string) {
+  const now = object(join(state, "night.json"))?.current;
+  if (!isObject(now) || typeof now.id !== "string" || typeof now.targetId !== "string") return null;
+  const { id, targetId, input, origin } = now;
+  return { id, targetId, input, origin };
+}
+
+/** `functions` and `project` are set for a run with its own settings. */
+export type Extra = { logFile?: string; witness?: string; functions?: { id: string; fn: string }[]; project?: string };
 
 /** `comparisons` are the swarm tests' folders, in order: Test 1, Test 2, Test 4. Test 3 is the witness comparison. */
-export function data(state: string, comparisons: string[], { logFile, witness }: Extra = {}) {
+export function data(state: string, comparisons: string[], { logFile, witness, functions, project }: Extra = {}) {
+  const targets = functions ?? HMRC;
   return {
     ...night(logFile),
     witness: witness ? object(join(witness, "summary.json")) : null,
-    functions: HMRC.map((target) => target.id),
+    functions: targets.map((target) => target.id),
+    names: Object.fromEntries(targets.map((target) => [target.id, target.fn])),
+    project: project ?? null,
+    current: current(state),
     angles: ANGLES,
     progress: object(join(state, "progress.json")),
     cases: cases(join(state, "cases")),
@@ -97,7 +139,7 @@ export function createPage(state: string, comparisons: string[], extra: Extra = 
   const server = createServer((request, response) => {
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
-    const send = (code: number, type: string, body: string, headers: Record<string, string> = {}) => {
+    const send = (code: number, type: string, body: string | Buffer, headers: Record<string, string> = {}) => {
       response.writeHead(code, {
         "Content-Type": `${type}; charset=utf-8`,
         "Cache-Control": "no-store",
@@ -119,6 +161,9 @@ export function createPage(state: string, comparisons: string[], extra: Extra = 
     if (request.method === "GET" && request.url === "/data") {
       return send(200, "application/json", JSON.stringify(data(state, comparisons, extra)));
     }
+    if (request.method === "GET" && request.url === "/log.jsonl" && extra.logFile && existsSync(extra.logFile)) {
+      return send(200, "application/x-ndjson", readFileSync(extra.logFile), { "Content-Disposition": 'attachment; filename="log.jsonl"' });
+    }
     send(404, "text/plain", "not found\n");
   });
   return server;
@@ -131,12 +176,23 @@ export const COMPARISONS = ["basin-comparison", "swarm-comparison-2"].map(folder
 
 /** What data() reads for one run: the local page and src/live.ts both build from this. */
 export function sources(run: string): [state: string, comparisons: string[], extra: Extra] {
-  const { stateDir: state, logFile } = (loadRun(run).config ?? {}) as { stateDir?: unknown; logFile?: unknown };
+  const config = loadRun(run).config;
+  const { stateDir: state, logFile, functions, target } = (isObject(config) ? config : {}) as Record<string, unknown>;
   if (typeof state !== "string" || !state) throw new Error("config: stateDir must be a non-empty string");
   return [state, [...COMPARISONS, folder("swarm-comparison-4")], {
     logFile: typeof logFile === "string" ? logFile : undefined,
     witness: folder("witness-comparison"),
+    ...ownSettings(functions, target),
   }];
+}
+
+/** A run with its own functions: their ids, and the project's name from its repository. */
+function ownSettings(functions: unknown, target: unknown): Pick<Extra, "functions" | "project"> {
+  if (!Array.isArray(functions)) return {};
+  const own = functions.flatMap((f) =>
+    isObject(f) && typeof f.id === "string" && typeof f.fn === "string" ? [{ id: f.id, fn: f.fn }] : []);
+  const repo = isObject(target) && typeof target.repo === "string" ? target.repo : "";
+  return { functions: own, project: repo.split("/").pop() || "this project" };
 }
 
 function main() {

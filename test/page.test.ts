@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { runInNewContext } from "node:vm";
-import { createPage } from "../src/page.ts";
+import { createPage, data } from "../src/page.ts";
 
 async function serve(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), "page-"));
@@ -84,6 +84,37 @@ test("/data counts restarts in the log and reads tests 3 and 4 once they have a 
   assert.deepEqual(data.tests.map((x: { n: number }) => x.n), [1, 2, 4]);
 });
 
+test("/data reduces the log to the town's fields and /log.jsonl is the file byte for byte", async (t) => {
+  const { logFile, get } = await serve(t);
+  assert.equal((await get("/log.jsonl")).status, 404);
+  const lines = [
+    { at: "t", event: "swarm round", teams: { "team-1": { targetId: "a", angle: "money" } } },
+    { at: "t", event: "next square", team: "team-1", from: { targetId: "a", angle: "money" }, to: { targetId: "b", angle: "time" } },
+    { at: "t", event: "case finished", caseId: "c", status: "gap", reason: "secret words", why: "more" },
+  ];
+  const whole = `${lines.map((l) => JSON.stringify(l)).join("\r\n")}\n{"cut £`;
+  writeFileSync(logFile, whole);
+  const data = JSON.parse((await get("/data")).body);
+  assert.deepEqual(data.log, [
+    { at: "t", event: "swarm round", team: "team-1", function: "a", angle: "money" },
+    { at: "t", event: "next square", team: "team-1", function: "b", angle: "time" },
+    { at: "t", event: "case finished", caseId: "c", status: "gap" },
+  ]);
+  assert.equal(data.logTotal, 3);
+  const file = await get("/log.jsonl");
+  assert.equal(file.status, 200);
+  assert.equal(file.body, whole);
+});
+
+test("/data lists a run's own functions and the case the night is on", async (t) => {
+  const { state } = await serve(t);
+  writeFileSync(join(state, "night.json"), '{"current":{"id":"c","targetId":"priceOrder","input":{"price":1},"attempts":0}}');
+  const own = data(state, [], { functions: [{ id: "priceOrder", fn: "priceOrder" }], project: "shop" });
+  assert.deepEqual(own.functions, ["priceOrder"]);
+  assert.equal(own.project, "shop");
+  assert.deepEqual(own.current, { id: "c", targetId: "priceOrder", input: { price: 1 }, origin: undefined });
+});
+
 test("the page allows only its own inline style and script", async (t) => {
   const { port, get } = await serve(t);
   const page = await get("/", `localhost:${port}`);
@@ -114,6 +145,7 @@ async function render(data: unknown, hostname = "127.0.0.1", browser: Record<str
     listeners: Record<string, (event: unknown) => void> = {};
     value = "";
     hidden = false;
+    style: Record<string, string> = {};
     constructor(tag: string) { this.tag = tag; }
     setAttribute(name: string, value: unknown) { this.attrs[name] = value; }
     addEventListener(name: string, run: (event: unknown) => void) { this.listeners[name] = run; }
@@ -138,7 +170,8 @@ async function render(data: unknown, hostname = "127.0.0.1", browser: Record<str
   };
   const html = readFileSync(new URL("../src/page.html", import.meta.url), "utf8");
   runInNewContext(/<script[^>]*>([\s\S]*)<\/script>/.exec(html)![1]!, {
-    document: { getElementById: byId, createElement: (tag: string) => new Node(tag), activeElement: null },
+    document: { getElementById: byId, createElement: (tag: string) => new Node(tag), createElementNS: (_: string, tag: string) => new Node(tag), activeElement: null },
+    setInterval: () => 1,
     matchMedia: () => ({ matches: false }),
     location: { hash: "", hostname },
     addEventListener: () => {},
@@ -171,65 +204,124 @@ test("the chooser switches tests, and each heading follows its own numbers", asy
   };
   const second = { summary: { swarms: { together: mean(90, 0.02, 15), guided: mean(80, 0.02, 15) } }, suggestions: [] };
   const byId = await render({ functions: [], angles: [], tests: [first, second], progress: null, cases: [], report: null });
-  const view = () => byId("swarms").text;
+  const view = () => byId("how").text;
   assert.match(view(), /Test 1 +Test 2/);
-  assert.match(view(), /Rashomon working apart found more regions than the ordinary swarm \(85\.67 against 85\), had more repeats \(11\.7% against 2\.3%\) and visited fewer functions \(1 against 2\), on average/);
+  assert.match(view(), /Rashomon working apart found more different situations than the ordinary swarm \(85\.67 against 85\), had more repeats \(11\.7% against 2\.3%\) and visited fewer functions \(1 against 2\), on average/);
   assert.match(view(), /Ordinary swarm: sharing ideas/);
   byId("test").listeners.change!({ target: { value: "1" } });
-  assert.match(view(), /Rashomon's second design found fewer regions than the ordinary swarm \(80 against 90\), had the same share of repeats \(2\.0% against 2\.0%\) and visited as many functions \(15 against 15\)/);
+  assert.match(view(), /Rashomon's second design found fewer different situations than the ordinary swarm \(80 against 90\), had the same share of repeats \(2\.0% against 2\.0%\) and visited as many functions \(15 against 15\)/);
   assert.match(view(), /Rashomon, second design/);
   assert.doesNotMatch(view(), /sharing ideas|working apart/);
 });
 
-test("the night view reads what the night writes", async () => {
-  const progress = {
-    startedAt: 1_000_000, endsAt: 8_200_000, updatedAt: 4_600_000, finishedAt: 4_600_000,
-    counts: { checked: 2 }, spend: { totalUsd: 1.5, limitUsd: 10 },
-    teams: { "team-1": { targetId: "a", angle: "money", dry: 0 } },
-    coverage: [{ targetId: "a", angle: "money", tries: 3, keys: 2 }],
-    events: [{ at: "2026-12-23T01:00:00.000Z", event: "next square", team: "team-1", to: { targetId: "a", angle: "time" } }],
-  };
-  const byId = await render({ functions: ["a"], angles: ["money"], tests: [], progress, cases: [], report: null });
-  const view = byId("tonight").text;
-  for (const said of ["2 cases checked.", "Finished after 1 h 0 min", "$1.50 of $10.00", "Restarts Not recorded", "Nothing waits for you yet.", "Team 1 a, money", "The night is over"]) {
-    assert.ok(view.includes(said), `${said} in ${view}`);
-  }
-  assert.doesNotMatch(view, /merged|possible bugs? wait|next square/);
+const at = (second: number) => new Date(Date.UTC(2026, 11, 23, 1, 0, second)).toISOString();
+
+type Town = {
+  dark: { at: number; onPurpose: boolean } | null;
+  answersFor: string | null;
+  lights: boolean[];
+  envelopes: boolean[];
+  parcel: { caseId: string; place: string } | null;
+  letters: { caseId: string }[];
+  carried: { step: string } | null;
+  scouts: ({ fn: string } | null)[];
+};
+
+/** The page's own pure function, loaded from between its two marker comments. */
+function townState(lines: object[], upTo = Infinity, cases: object[] = []): Town {
+  const html = readFileSync(new URL("../src/page.html", import.meta.url), "utf8");
+  const code = /\/\/ town state: start\n([\s\S]*)\/\/ town state: end/.exec(html)![1]!;
+  // through JSON, so that the values belong to this realm
+  return JSON.parse(JSON.stringify(runInNewContext(`${code}; townState`)(lines, upTo, cases)));
+}
+
+const step = (second: number, name: string, event = "step-start", caseId = "c") => ({ at: at(second), event, step: name, caseId, ok: true });
+const done = (second: number, status: string) => ({ at: at(second), event: "case finished", caseId: "c", status });
+
+test("town: lights and envelopes follow the witnesses, and no answer shows before compare", () => {
+  const lines = [step(1, "witness_1"), step(2, "witness_1", "step-end"), step(3, "compare")];
+  const during = townState(lines, Date.parse(at(1)));
+  assert.deepEqual([during.lights[0], during.envelopes[0], during.answersFor], [true, false, null]);
+  const sealed = townState(lines, Date.parse(at(2)));
+  assert.deepEqual([sealed.lights[0], sealed.envelopes[0], sealed.answersFor], [false, true, null]);
+  assert.equal(townState(lines).answersFor, "c");
 });
 
-test("Tonight puts what waits first: the headline, both figures and only a GitHub link", async () => {
-  const waits = (id: string, status: string, prUrl: string, answers: number[]) => ({
+test("town: a kill darkens it and a restart lights it and says what was saved", () => {
+  const lines = [
+    { at: at(0), event: "swarm round", team: "team-2", function: "a" },
+    step(1, "gate", "step-end"),
+    { at: at(2), event: "watchdog: deliberate kill (chaos)" },
+    { at: at(3), event: "watchdog: child ended" },
+    { at: at(9), event: "restarted", secondsSinceLast: 8 },
+    { at: at(10), event: "resume", caseId: "c" },
+  ];
+  assert.deepEqual(townState(lines, Date.parse(at(3))).dark, { at: Date.parse(at(2)), onPurpose: true });
+  const back = townState(lines);
+  assert.equal(back.dark, null);
+  assert.equal(back.carried!.step, "gate");
+  assert.equal(back.scouts[1]!.fn, "a");
+});
+
+test("town: a merged case ends past SonarQube's check, a stopped one does not", () => {
+  const steps = [step(1, "open_pr"), step(2, "gate"), step(3, "merge")];
+  assert.equal(townState([...steps, done(4, "merged")]).parcel!.place, "through");
+  const stopped = townState([...steps, done(4, "needs-approval")]);
+  assert.equal(stopped.parcel!.place, "stopped");
+  assert.equal(stopped.letters.length, 1);
+  // the steps of a case that had nothing to send are passed through without a parcel
+  const gap = [{ id: "c", record: { status: "gap", outcome: "no-rule" } }];
+  assert.equal(townState([...steps, done(4, "gap")], Infinity, gap).parcel, null);
+});
+
+test("Live says in words what the run did", async () => {
+  const input = { taxableAnnualIncome: 30000, taxYear: "2025/26" };
+  const log = [step(1, "witness_1"), step(2, "witness_2")];
+  const view = {
+    functions: ["calculateIncomeTax", "calculateIncomeTax:cumulative"], angles: [], tests: [], cases: [], report: null,
+    current: { id: "c", targetId: "calculateIncomeTax", input, origin: { source: "swarm", team: "team-2" } },
+    progress: { counts: { gap: 16, merged: 1 } }, log, logTotal: 2, kills: { n: 2, recovered: 2 },
+  };
+  const byId = await render(view);
+  const text = byId("live").text;
+  for (const said of [
+    "a tax calculator", "Three witnesses are working out what the rules say about Income tax (yearly taxable income £30,000, tax year 2025/26). They can't see the code.",
+    "Three witnesses answered  (now)", "17 situations checked", "1 new test added to the code", "0 fixes waiting for you", "2 deliberate shutdowns, both recovered",
+  ]) {
+    assert.ok(text.includes(said), `${said} in ${text}`);
+  }
+  assert.doesNotMatch(text, /calculateIncomeTax\b.*cumulative|boundary|\bgap\b/);
+
+  const over = await render({ ...view, project: "shop", progress: { startedAt: 0, finishedAt: 22 * 60_000 } });
+  assert.match(over("live").text, /nobody thought about in shop,.*The night is over\. It ran for 22 minutes\./);
+});
+
+test("Findings puts each case in its group, in words, with only a GitHub link", async () => {
+  const found = (id: string, status: string, outcome: string, prUrl: string, answers: number[]) => ({
     id,
     record: {
-      status, outcome: status === "question" ? "split" : "differs", prUrl,
-      case: { fn: "calculateClass2NationalInsurance", input: { taxableAnnualIncome: 12570 }, field: "total" },
+      status, outcome, prUrl,
+      case: { fn: "calculateClass2NationalInsurance", input: { grossAnnualProfit: 12570 }, field: "total" },
       real: { status: "value", value: { total: 0 } },
-      answers: answers.map((value) => ({ status: "answer", value })),
+      answers: answers.map((value) => ({ status: "answer", value, quote: "<b>the rule</b>" })),
     },
-    source: { source: "swarm", team: "team-2", why: "<b>at the limit</b>" },
+    source: { source: "swarm", team: "team-2", why: "at the limit" },
   });
-  const progress = { counts: { merged: 1, "needs-approval": 2, question: 1 }, teams: { "team-2": { targetId: "a", angle: "money" } } };
   const cases = [
-    waits("one", "needs-approval", "https://github.com/o/r/pull/1", [2474.33, 2474.33, 2474.33]),
-    waits("two", "needs-approval", "javascript:alert(1)", [5, 5, 5]),
-    waits("ask", "question", "", [1, 2, 1]),
+    found("one", "needs-approval", "differs", "https://github.com/o/r/pull/1", [179.4, 179.4, 179.4]),
+    found("two", "needs-approval", "differs", "javascript:alert(1)", [5, 5, 5]),
+    found("ask", "question", "split", "", [1, 2, 1]),
   ];
-  const events = [
-    { event: "step-start", caseId: "x", step: "witness_1" },
-    { event: "step-start", caseId: "x", step: "witness_2" },
-    { event: "step-end", caseId: "x", step: "witness_2", ok: true },
-  ];
-  const byId = await render({ functions: [], angles: [], tests: [], progress, cases, report: null, restarts: 3, events });
-  const view = byId("tonight").text;
-  for (const said of [
-    "4 cases checked. 1 test merged. 2 possible bugs wait for you. 1 question waits for you.",
-    "Restarts 3", "Class 2NI".replace("2NI", "2 NI"), "taxable annual income 12570", "Code says 0", "Witnesses say 2,474.33", "1 or 2",
-    "Found by team 2 : <b>at the limit</b>", "Cases found 3", "Possible bugs 2", "Three witnesses are answering",
-  ]) {
-    assert.ok(view.includes(said), `${said} in ${view}`);
+  const byId = await render({ functions: [], angles: [], tests: [], progress: null, cases, report: null });
+  const view = () => byId("findings").text;
+  for (const said of ["Possible bugs (2)", "Questions (1)", "Confirmed (0)", "The rules don't say (0)", "the code gives £0, the witnesses say £179.4.", "the witnesses answered £1 and £2."]) {
+    assert.ok(view().includes(said), `${said} in ${view()}`);
   }
-  assert.equal(byId("tonight").find("pr-one")?.attrs.href, "https://github.com/o/r/pull/1");
-  assert.equal(byId("tonight").find("pr-two"), undefined);
+  for (const [id, linked] of [["one", true], ["two", false]] as const) {
+    byId("findings").find(`case-${id}`)!.listeners.click!({});
+    assert.match(view(), /What the code gave +£0 +What each witness said.*<b>the rule<\/b>.*What happened next.*Raw data/);
+    assert.equal(byId("findings").find(`pr-${id}`) !== undefined, linked);
+  }
 });
 
 test("Swarm tests adds the plain design's one column and words test 3 from its numbers", async () => {
@@ -237,27 +329,12 @@ test("Swarm tests adds the plain design's one column and words test 3 from its n
   const round = (count: number) => ({ allSameWrong: { count, of: 10 } });
   const witness = { groups: { A: { rounds: { sealed: round(1), shared: round(3) } } }, notRun: { A: 1 } };
   const byId = await render({ functions: ["a"], angles: ["money"], tests: [fourth], witness, progress: null, cases: [], report: null });
-  const view = byId("swarms").text;
+  const view = byId("how").text;
   assert.match(view, /Test 3/);
   assert.match(view, /10\.0% \(1 of 10\) sealed and 30\.0% \(3 of 10\) shared, so higher when shared, which supports keeping them apart/);
   assert.match(view, /incomplete/);
-  assert.match(view, /Plain swarm: message board +Function +Regions +a +1/);
-  assert.match(view, /found more regions than the plain swarm/);
-});
-
-test("the page puts the swarm beside the boundary rules and links a case to its team", async () => {
-  const square = { targetId: "a", angle: "money", dry: 0 };
-  const teams = Object.fromEntries([1, 2, 3, 4].map((n) => [`team-${n}`, square]));
-  const side = (cases: number) => ({ cases, matches: 1, disagreements: 0, questions: 2 });
-  const progress = { teams, bySource: { swarm: side(7), boundary: side(3) } };
-  const cases = [{ id: "aaa", record: { status: "gap" }, source: { source: "swarm", team: "team-3", why: "a reason" } }];
-  const byId = await render({ functions: [], angles: [], tests: [], progress, cases, report: null });
-  const tonight = byId("tonight").text;
-  for (const said of ["Team 1 a", "Team 4 a", "Swarm Boundary rules", "cases 7 3"]) {
-    assert.ok(tonight.includes(said), `${said} in ${tonight}`);
-  }
-  assert.ok(byId("tonight").find("side-team-3"));
-  assert.match(byId("cases").text, /Found by +team team-3 +: a reason/);
+  assert.match(view, /Plain swarm: message board +What is worked out +Different situations +A +1/);
+  assert.match(view, /found more different situations than the plain swarm/);
 });
 
 test("away from this machine the page reads the public data and says how old it is", async () => {
@@ -278,8 +355,8 @@ test("away from this machine the page reads the public data and says how old it 
   });
   assert.deepEqual(seen, [["https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json", { cache: "no-store", credentials: "omit" }]]);
   assert.deepEqual(waits, [60_000]);
-  const said = () => (byId("live") as unknown as { textContent: string }).textContent;
-  assert.match(said(), /^Live, view only\. Last update .+, 25 minutes ago\. No news for 25 minutes$/);
+  const said = () => (byId("public") as unknown as { textContent: string }).textContent;
+  assert.match(said(), /^Public copy, view only\. Last update .+, 25 minutes ago\. No news for 25 minutes$/);
   const report = byId("report").text;
   down = true;
   again();
@@ -289,9 +366,9 @@ test("away from this machine the page reads the public data and says how old it 
   assert.match(said(), /25 minutes ago/);
 
   const done = await render({ ...old, progress: { finishedAt: 1 } }, "example.org");
-  assert.match((done("live") as unknown as { textContent: string }).textContent, /ago\. The run has finished$/);
+  assert.match((done("public") as unknown as { textContent: string }).textContent, /ago\. The run has finished$/);
   const local = await render(old, "localhost");
-  assert.equal((local("live") as unknown as { textContent?: string }).textContent, undefined);
+  assert.equal((local("public") as unknown as { textContent?: string }).textContent, undefined);
 });
 
 test("page.html writes no markup from text and loads nothing from outside", () => {
@@ -299,6 +376,7 @@ test("page.html writes no markup from text and loads nothing from outside", () =
   assert.doesNotMatch(html, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   // the one outside address: the data of the public copy
   const liveData = "https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json";
-  for (const found of html.matchAll(/https?:\/\/[^\s"'`)]*/g)) assert.ok(found[0] === liveData || found[0].startsWith("https://github.com/"), found[0]);
+  const svg = "http://www.w3.org/2000/svg"; // a name the browser knows, never fetched
+  for (const found of html.matchAll(/https?:\/\/[^\s"'`)]*/g)) assert.ok(found[0] === liveData || found[0] === svg || found[0].startsWith("https://github.com/"), found[0]);
   assert.doesNotMatch(html, /["'(=]\/\/\w/);
 });

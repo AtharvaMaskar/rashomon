@@ -59,6 +59,25 @@ test("a secret-like text is not published", async (t) => {
   assert.equal(subjects(remote).length, 1);
 });
 
+test("the whole log goes out beside the data, and one with a secret is held back", async (t) => {
+  const { remote, dir } = setup(t);
+  const said: string[] = [];
+  const run = (log: string) =>
+    live({ build: () => finished, log: () => Buffer.from(log), dir, remote, minutes: 3, say: (m) => said.push(m) });
+  const files = () => git(remote, "ls-tree", "--name-only", "live-data");
+  const published = () => JSON.parse(git(remote, "show", "live-data:data.json"));
+
+  await run('{"event":"started"}\n');
+  assert.equal(files(), "README.md\ndata.json\nlog.jsonl");
+  assert.equal(execFileSync("git", ["show", "live-data:log.jsonl"], { cwd: remote, encoding: "utf8" }), '{"event":"started"}\n');
+  assert.equal(published().logAvailable, true);
+
+  await run('{"reason":"sk-ant-planted"}\n');
+  assert.equal(said.at(-2), 'the log is not published: it holds the text "sk-ant"');
+  assert.equal(files(), "README.md\ndata.json");
+  assert.equal(published().logAvailable, false);
+});
+
 test("what may not be published", () => {
   const keys = ["key-one", undefined, ""];
   for (const text of ["/Users/a", "/home/a", "x key-one x", "sk-ant-123", "mail a.b+c@example.co.uk now"]) {
