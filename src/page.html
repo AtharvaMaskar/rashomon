@@ -69,6 +69,7 @@ pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
 <body>
 <header>
   <p class="brand">Rashomon night log <span id="stale" role="status"></span></p>
+  <p id="live" hidden></p>
   <div role="tablist" aria-label="Views">
     <button role="tab" id="tab-tonight" aria-controls="tonight">Tonight</button>
     <button role="tab" id="tab-cases" aria-controls="cases">Cases</button>
@@ -696,13 +697,35 @@ VIEWS.forEach((view, i) => {
 addEventListener("hashchange", show);
 show();
 
+// Anywhere but the machine the crew runs on, this is the public copy that src/live.ts publishes.
+const LIVE = !["127.0.0.1", "localhost"].includes(location.hostname);
+const LIVE_DATA = "https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json";
+
+/** How old the public copy is. */
+function banner() {
+  if (!LIVE) return;
+  const at = Date.parse(str(data?.publishedAt));
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));
+  const news = num(obj(data?.progress).finishedAt) !== null
+    ? ". The run has finished"
+    : minutes > 20 ? `. No news for ${minutes} minutes` : "";
+  byId("live").hidden = false;
+  byId("live").textContent = Number.isNaN(at)
+    ? "Live, view only."
+    : `Live, view only. Last update ${clock(at)}, ${counted(minutes, "minute", "minutes")} ago${news}`;
+}
+
 async function refresh() {
   try {
-    const response = await fetch("/data", { cache: "no-store" });
+    const response = LIVE
+      ? await fetch(LIVE_DATA, { cache: "no-store", credentials: "omit" })
+      : await fetch("/data", { cache: "no-store" });
     if (!response.ok) throw new Error("bad response");
     const next = await response.text();
     if (next !== raw) {
-      data = JSON.parse(next);
+      const parsed = JSON.parse(next);
+      if (!isObject(parsed)) throw new Error("bad data");
+      data = parsed;
       raw = next;
       // Each view is drawn on its own, so a bad field in one file leaves the others working.
       for (const draw of [drawSwarms, drawTonight, drawCases, drawReport]) {
@@ -715,9 +738,12 @@ async function refresh() {
     } else if (byId("running")) byId("running").textContent = duration();
     byId("stale").textContent = "";
   } catch {
-    byId("stale").textContent = "(cannot reach the server; showing the last data)";
+    byId("stale").textContent = LIVE
+      ? "(cannot read the latest data; showing the last data)"
+      : "(cannot reach the server; showing the last data)";
   }
-  setTimeout(refresh, 5000);
+  banner();
+  setTimeout(refresh, LIVE ? 60000 : 5000);
 }
 refresh();
 </script>

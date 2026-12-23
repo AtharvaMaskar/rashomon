@@ -11,7 +11,10 @@ node src/night.ts --run <name>
 node src/watchdog.ts --run <name> [--kill-every <min>-<max>]
 node src/page.ts --run <name> [--port <n>]          # shows both tests below beside the run
 node src/basin-run.ts --test <1|2> --run <name>     # writes the test's folder here; code from the run's targetSrcDir
+node src/live.ts --run <name> [--minutes <n>]       # publishes the page's data while the run works
 ```
+
+`src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
 
 ## Records
 

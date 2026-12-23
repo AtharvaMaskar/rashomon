@@ -106,7 +106,7 @@ test("unknown paths and writes are 404, a wrong Host is refused", async (t) => {
 });
 
 /** Runs the page's script over `data` with just enough of a DOM, and returns the views. */
-async function render(data: unknown) {
+async function render(data: unknown, hostname = "127.0.0.1", browser: Record<string, unknown> = {}) {
   class Node {
     tag: string;
     attrs: Record<string, unknown> = {};
@@ -140,7 +140,7 @@ async function render(data: unknown) {
   runInNewContext(/<script[^>]*>([\s\S]*)<\/script>/.exec(html)![1]!, {
     document: { getElementById: byId, createElement: (tag: string) => new Node(tag), activeElement: null },
     matchMedia: () => ({ matches: false }),
-    location: { hash: "" },
+    location: { hash: "", hostname },
     addEventListener: () => {},
     scrollTo: () => {},
     scrollX: 0,
@@ -149,6 +149,7 @@ async function render(data: unknown) {
     clearInterval: () => {},
     fetch: async () => ({ ok: true, text: async () => JSON.stringify(data) }),
     console,
+    ...browser,
   });
   await new Promise((done) => setImmediate(done));
   return byId;
@@ -259,9 +260,45 @@ test("the page puts the swarm beside the boundary rules and links a case to its 
   assert.match(byId("cases").text, /Found by +team team-3 +: a reason/);
 });
 
+test("away from this machine the page reads the public data and says how old it is", async () => {
+  const seen: unknown[] = [];
+  const waits: number[] = [];
+  let again = () => {};
+  let down = false;
+  const old = { functions: [], angles: [], tests: [], progress: null, cases: [], report: null, publishedAt: new Date(Date.now() - 25 * 60_000).toISOString() };
+  const byId = await render(old, "atharvamaskar.github.io", {
+    fetch: async (url: string, options: object) => {
+      seen.push([url, { ...options }]);
+      return { ok: !down, text: async () => JSON.stringify(old) };
+    },
+    setTimeout: (run: () => void, ms: number) => {
+      again = run;
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(seen, [["https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json", { cache: "no-store", credentials: "omit" }]]);
+  assert.deepEqual(waits, [60_000]);
+  const said = () => (byId("live") as unknown as { textContent: string }).textContent;
+  assert.match(said(), /^Live, view only\. Last update .+, 25 minutes ago\. No news for 25 minutes$/);
+  const report = byId("report").text;
+  down = true;
+  again();
+  await new Promise((done) => setImmediate(done));
+  assert.match((byId("stale") as unknown as { textContent: string }).textContent, /showing the last data/);
+  assert.equal(byId("report").text, report);
+  assert.match(said(), /25 minutes ago/);
+
+  const done = await render({ ...old, progress: { finishedAt: 1 } }, "example.org");
+  assert.match((done("live") as unknown as { textContent: string }).textContent, /ago\. The run has finished$/);
+  const local = await render(old, "localhost");
+  assert.equal((local("live") as unknown as { textContent?: string }).textContent, undefined);
+});
+
 test("page.html writes no markup from text and loads nothing from outside", () => {
   const html = readFileSync(new URL("../src/page.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
-  for (const found of html.matchAll(/https?:\/\/[^\s"'`)]*/g)) assert.ok(found[0].startsWith("https://github.com/"), found[0]);
+  // the one outside address: the data of the public copy
+  const liveData = "https://raw.githubusercontent.com/AtharvaMaskar/rashomon/live-data/data.json";
+  for (const found of html.matchAll(/https?:\/\/[^\s"'`)]*/g)) assert.ok(found[0] === liveData || found[0].startsWith("https://github.com/"), found[0]);
   assert.doesNotMatch(html, /["'(=]\/\/\w/);
 });

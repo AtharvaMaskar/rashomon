@@ -129,18 +129,23 @@ const folder = (name: string) => fileURLToPath(new URL(`../runs/${name}`, import
 /** The repository's first two swarm tests, in order; main adds Test 4. */
 export const COMPARISONS = ["basin-comparison", "swarm-comparison-2"].map(folder);
 
+/** What data() reads for one run: the local page and src/live.ts both build from this. */
+export function sources(run: string): [state: string, comparisons: string[], extra: Extra] {
+  const { stateDir: state, logFile } = (loadRun(run).config ?? {}) as { stateDir?: unknown; logFile?: unknown };
+  if (typeof state !== "string" || !state) throw new Error("config: stateDir must be a non-empty string");
+  return [state, [...COMPARISONS, folder("swarm-comparison-4")], {
+    logFile: typeof logFile === "string" ? logFile : undefined,
+    witness: folder("witness-comparison"),
+  }];
+}
+
 function main() {
   const { values } = parseArgs({ options: { run: { type: "string" }, port: { type: "string" } } });
   const port = Number(values.port ?? 4173);
   if (!values.run || !Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error("usage: node src/page.ts --run <name> [--port n]");
   }
-  const { stateDir: state, logFile } = (loadRun(values.run).config ?? {}) as { stateDir?: unknown; logFile?: unknown };
-  if (typeof state !== "string" || !state) throw new Error("config: stateDir must be a non-empty string");
-  const server = createPage(state, [...COMPARISONS, folder("swarm-comparison-4")], {
-    logFile: typeof logFile === "string" ? logFile : undefined,
-    witness: folder("witness-comparison"),
-  });
+  const server = createPage(...sources(values.run));
   server.listen(port, "127.0.0.1", () => {
     const address = server.address();
     console.log(`http://127.0.0.1:${typeof address === "object" && address ? address.port : port}/`);
