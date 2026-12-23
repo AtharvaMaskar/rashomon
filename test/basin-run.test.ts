@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { basinRun, rulesFor, summarise, toMarkdown, type Line, type Scout } from "../src/basin-run.ts";
-import type { ScoutArgs } from "../src/scout.ts";
+import { buildScoutPrompt, type ScoutArgs } from "../src/scout.ts";
 import { HMRC } from "../src/targets/hmrc.ts";
 
 function folder(t: TestContext) {
@@ -118,14 +118,56 @@ test("summary counts are right and the text names together when it wins", () => 
     s("together", "b", "k2", true),
     end("together"),
   ]);
-  assert.deepEqual(summary.swarms.apart.runs, [
-    { run: 1, calls: 1, valid: 3, regions: 1, squares: 2, repeatShare: 2 / 3, topFunctionShare: 3 / 4 },
+  assert.deepEqual(summary.swarms.apart!.runs, [
+    { run: 1, calls: 1, valid: 3, regions: 1, squares: 2, repeatShare: 2 / 3, topFunctionShare: 3 / 4, functions: 2 },
   ]);
-  assert.equal(summary.swarms.together.mean.regions, 2);
+  assert.equal(summary.swarms.together!.mean.regions, 2);
   const text = toMarkdown({ callsPerRun: 1, runsPerSwarm: 1, ...summary });
-  assert.match(text, /The "together" swarm \(ordinary\) reached more regions on average: 2 against 1\./);
+  assert.ok(
+    text.includes(
+      "On average, apart (ours, first design) and together (ordinary) reached 1 and 2 different regions, had 66.7% and 0.0% repeats and visited 2 and 2 functions, in that order.",
+    ),
+  );
   assert.match(text, /Three runs are a demonstration, not statistical proof\./);
   assert.match(text, /1 calls per swarm per run, 1 runs/);
+});
+
+test("guided visits a new square each call, never another team's, and sees all inputs but no reasons", async (t) => {
+  const out = folder(t);
+  const seen: ScoutArgs[] = [];
+  const summary = await go(out, fake(seen), { designs: ["guided"], calls: 20, runs: 1 });
+  assert.equal(summary.swarms.guided!.mean.squares, 20);
+  assert.match(readFileSync(join(out, "summary.md"), "utf8"), /guided \(ours, second design\)/);
+
+  const ends = read(out).filter((l) => l.status);
+  assert.equal(new Set(ends.map((l) => `${l.targetId}|${l.angle}`)).size, 20);
+  assert.ok(ends.every((l) => l.next === undefined));
+  // Another team holds the square it will use at its next turn, which is among the two calls before or after.
+  for (let i = 0; i < ends.length; i++) {
+    const near = ends.slice(i, i + 3).map((l) => `${l.targetId}|${l.angle}`);
+    assert.equal(new Set(near).size, near.length);
+  }
+
+  // Call 4 is red's second turn: it sees the green and blue inputs.
+  const fourth = seen[3]!;
+  assert.equal(fourth.shared, undefined);
+  for (const marker of [1, 2, 3]) assert.ok(fourth.triedByAll!.some((l) => l.endsWith(`{"marker":${marker}}`)), String(marker));
+  const prompt = buildScoutPrompt(fourth);
+  assert.ok(prompt.includes("## Already tried by every team\n"));
+  assert.ok(!prompt.includes("## Already tried\n"));
+  assert.ok(!prompt.includes("same again"));
+  assert.ok(fourth.triedByAll!.every((l) => !/red|green|blue| \| /.test(l)));
+
+  // Starting again replays the same moves.
+  await go(out, async () => assert.fail("a finished call was repeated"), { designs: ["guided"], calls: 20, runs: 1 });
+  await assert.rejects(go(out, fake()), /another comparison/);
+});
+
+test("the first test's saved calls still give the same numbers", () => {
+  const saved = readFileSync(new URL("../runs/basin-comparison/suggestions.jsonl", import.meta.url), "utf8");
+  const { swarms } = summarise(saved.trim().split("\n").map((text) => JSON.parse(text) as Line));
+  assert.equal(swarms.apart!.mean.regions.toFixed(2), "85.67");
+  assert.equal(swarms.together!.mean.regions, 85);
 });
 
 test("every HMRC target has written rules", () => {
