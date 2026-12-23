@@ -6,20 +6,19 @@ import { parseArgs } from "node:util";
 import { createProviderFromModel, type ModelProvider } from "@future-agi/omega-core";
 import { boundaryInputs, isObject } from "./boundaries.ts";
 import { caseId } from "./case-id.ts";
-import { runCase, type CaseRecord, type Fn, type Target } from "./case-workflow.ts";
+import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
 import { log, type LogEntry } from "./log.ts";
-import { coverage, newMap, record, regionKey, type MapState } from "./map.ts";
+import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type MapState } from "./map.ts";
 import { writeReport } from "./report.ts";
 import { rulesFor } from "./rule-library.ts";
 import { checkSuggestion, createScout, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
 import { missedLines, newSurvey, restore, surveyStep, type SurveyState } from "./survey.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
-import type { Excerpt, Json } from "./types.ts";
+import type { Json } from "./types.ts";
 
-export type NightTarget = Omit<Target, "rulesFile"> & { rulesFile?: string };
 export type Config = {
-  target: NightTarget;
+  target: Target;
   stateDir: string;
   logFile: string;
   spendFile: string;
@@ -33,18 +32,7 @@ export type Config = {
   seed: number;
 };
 
-export type RunCase = (args: {
-  target: NightTarget;
-  fn: Fn;
-  input: Json;
-  stateDir: string;
-  logFile: string;
-  publish: boolean;
-  anthropicKey: string;
-  sonarToken: string;
-  rules: Excerpt[];
-  onCost: (cost: Cost) => void;
-}) => Promise<CaseRecord>;
+export type RunCase = typeof runCase;
 
 export type NightDeps = {
   runCase: RunCase;
@@ -69,10 +57,11 @@ export type NightState = {
   /** Regions the boundary cases have used; they belong to no team's square. */
   boundaryKeys: string[];
   teamPos: number;
-  /** Each team's own inputs since it last moved. */
-  tried: Record<string, string[]>;
+  /** Every team's latest suggested inputs. */
+  triedByAll: string[];
   queue: Work[];
-  current: (Work & { id: string; attempts: number }) | null;
+  /** `starts` is saved before each run, so a case that kills the process is counted. */
+  current: (Work & { id: string; attempts: number; starts: number }) | null;
   idleSince: number | null;
   survey: SurveyState;
   results: { id: string; targetId: string; status: CaseRecord["status"]; reason: string; prUrl?: string; source: string }[];
@@ -81,9 +70,11 @@ export type NightState = {
 const TEAMS = ["team-1", "team-2", "team-3", "team-4"];
 const SCOUT_MODEL = "claude-sonnet-5-6";
 const MINUTE = 60_000;
+const MAX_STARTS = 6;
+const MAX_TRIED = 150;
 
-// ponytail: a fixed price at or above Sonnet's list price, every input token at the cache-write rate.
-const PRICE = { input: 3.75, output: 15 };
+// ponytail: a fixed price, every input token at the cache-write rate, so the spend is never under-counted.
+const PRICE = { input: 2.5, output: 10 };
 
 /** Reports the price of every reply the provider gives. */
 export function metered(provider: ModelProvider, onCost: (cost: Cost) => void): ModelProvider {
@@ -102,8 +93,7 @@ export function metered(provider: ModelProvider, onCost: (cost: Cost) => void): 
 
 function realDeps(apiKey: string): NightDeps {
   return {
-    // The only cast: until runCase declares `rules` and `onCost`, and makes rulesFile optional.
-    runCase: runCase as unknown as RunCase,
+    runCase,
     scout: ({ onCost, ...args }) => {
       const provider = metered(
         createProviderFromModel(`anthropic:${SCOUT_MODEL}`, { apiKey, providerDefaults: false }),
@@ -210,7 +200,7 @@ export async function runNight(
         boundaryTotal: boundaries.length,
         boundaryKeys: [],
         teamPos: 0,
-        tried: {},
+        triedByAll: [],
         queue: [],
         current: null,
         idleSince: null,
@@ -244,14 +234,19 @@ export async function runNight(
   function begin(work: Work): void {
     const t = byId.get(work.targetId)!;
     const id = caseId({ targetCommit: target.commit, fn: t.fn, input: work.input, field: t.field });
-    state.current = { ...work, id, attempts: 0 };
+    state.current = { ...work, id, attempts: 0, starts: 0 };
   }
 
   async function finishCurrent(): Promise<void> {
     const current = state.current!;
     const { id, targetId, source } = current;
     let done: Pick<CaseRecord, "status" | "reason" | "prUrl">;
+    current.starts++;
+    persist();
     try {
+      if (current.starts > MAX_STARTS) {
+        throw new Error(`the case was started ${MAX_STARTS} times and never finished`);
+      }
       const t = byId.get(targetId);
       if (!t) throw new Error(`unknown target: ${targetId}`);
       const ran = await deps.runCase({
@@ -274,7 +269,7 @@ export async function runNight(
       const reason = message(error);
       note("case error", { caseId: id, attempt: current.attempts, reason });
       persist();
-      if (current.attempts < 3) {
+      if (current.attempts < 3 && current.starts <= MAX_STARTS) {
         await deps.sleep(current.attempts * 30_000);
         return;
       }
@@ -306,7 +301,8 @@ export async function runNight(
       angle,
       rules,
       code,
-      tried: state.tried[team] ?? [],
+      tried: [],
+      triedByAll: [...state.triedByAll],
       onInvalid: ({ why }) => note("invalid suggestion", { team, why }),
       onCost,
     });
@@ -317,7 +313,6 @@ export async function runNight(
     });
     note("scout", { team, targetId, angle, suggestions: valid.length });
 
-    let moved = false;
     // an answer with nothing usable is still a try that found nothing
     for (const input of valid.length ? valid : [null]) {
       const key = input === null ? null : regionKey(t, input);
@@ -327,17 +322,21 @@ export async function runNight(
       if (input !== null) {
         if (result.isNew) state.queue.push({ targetId, input, source: team });
         else note("repeat", { team, targetId, key });
-        if (!moved) (state.tried[team] ??= []).push(JSON.stringify(input));
+        state.triedByAll = [...state.triedByAll, `${targetId} ${JSON.stringify(input)}`].slice(-MAX_TRIED);
       }
       if (result.moved) {
-        moved = true;
-        state.tried[team] = [];
         note("stuck", { team, reason: result.moved.reason });
         note("move", { team, from: result.moved.from, to: result.moved.to });
       } else if (!result.isNew && state.map.teams[team]!.dry >= 5) {
         note("stuck", { team, reason: "there is no free square to move to" });
       }
     }
+    // The guided design: after every call, on to the least explored square, chosen from the one the call was made on.
+    const from = { targetId, angle };
+    state.map = moveTeam(state.map, team, from);
+    const to = nextSquare(state.map, team);
+    state.map = moveTeam(state.map, team, to);
+    note("next square", { team, from, to });
     persist();
   }
 

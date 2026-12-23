@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { runInNewContext } from "node:vm";
 import { createPage } from "../src/page.ts";
 
 async function serve(t: TestContext) {
@@ -12,7 +13,7 @@ async function serve(t: TestContext) {
   const state = join(dir, "state");
   const comparison = join(dir, "comparison");
   mkdirSync(state);
-  const server = createPage(state, comparison);
+  const server = createPage(state, [comparison]);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
     server.close();
@@ -37,7 +38,8 @@ async function serve(t: TestContext) {
 test("/data gives null for every missing file", async (t) => {
   const { get } = await serve(t);
   const data = JSON.parse((await get("/data")).body);
-  for (const part of ["night", "progress", "report", "summary", "suggestions"]) assert.equal(data[part], null, part);
+  for (const part of ["progress", "report"]) assert.equal(data[part], null, part);
+  assert.deepEqual(data.tests, [{ summary: null, suggestions: null }]);
   assert.deepEqual(data.cases, []);
   assert.equal(data.functions.length, 15);
   assert.equal(data.angles.length, 4);
@@ -47,21 +49,16 @@ test("/data is read fresh and a half-written file gives null", async (t) => {
   const { state, comparison, get } = await serve(t);
   await get("/data");
   mkdirSync(comparison);
-  mkdirSync(join(state, "aaa"));
-  mkdirSync(join(state, "bbb"));
-  mkdirSync(join(state, "unfinished"));
-  writeFileSync(join(state, "night.json"), '{"startedAt":');
-  writeFileSync(join(state, "progress.json"), '{"spend":1}');
-  writeFileSync(join(state, "aaa", "outcome.json"), '{"status":"gap"}');
-  writeFileSync(join(state, "bbb", "outcome.json"), '{"status":');
+  for (const id of ["aaa", "bbb", "unfinished"]) mkdirSync(join(state, "cases", id), { recursive: true });
+  writeFileSync(join(state, "progress.json"), '{"startedAt":1}');
+  writeFileSync(join(state, "cases", "aaa", "outcome.json"), '{"status":"gap"}');
+  writeFileSync(join(state, "cases", "bbb", "outcome.json"), '{"status":');
   writeFileSync(join(comparison, "summary.json"), "[1]");
   writeFileSync(join(comparison, "suggestions.jsonl"), '{"swarm":"apart","run":1,"call":1,"input":{"a":1}}\n{"swarm":"ap');
   const data = JSON.parse((await get("/data")).body);
-  assert.equal(data.night, null);
-  assert.equal(data.summary, null);
-  assert.deepEqual(data.progress, { spend: 1 });
+  assert.deepEqual(data.progress, { startedAt: 1 });
   assert.deepEqual(data.cases, [{ id: "aaa", record: { status: "gap" } }, { id: "bbb", record: null }]);
-  assert.deepEqual(data.suggestions, [{ swarm: "apart", run: 1, call: 1 }]);
+  assert.deepEqual(data.tests, [{ summary: null, suggestions: [{ swarm: "apart", run: 1, call: 1 }] }]);
 });
 
 test("the page allows only its own inline style and script", async (t) => {
@@ -82,6 +79,96 @@ test("unknown paths and writes are 404, a wrong Host is refused", async (t) => {
   assert.equal((await get("/data", undefined, "POST")).status, 404);
   for (const host of ["evil.example", `evil.example:${port}`, "127.0.0.1", `127.0.0.1:${port + 1}`]) {
     assert.equal((await get("/data", host)).status, 403, host);
+  }
+});
+
+/** Runs the page's script over `data` with just enough of a DOM, and returns the views. */
+async function render(data: unknown) {
+  class Node {
+    tag: string;
+    attrs: Record<string, unknown> = {};
+    children: (Node | string)[] = [];
+    listeners: Record<string, (event: unknown) => void> = {};
+    value = "";
+    hidden = false;
+    constructor(tag: string) { this.tag = tag; }
+    setAttribute(name: string, value: unknown) { this.attrs[name] = value; }
+    addEventListener(name: string, run: (event: unknown) => void) { this.listeners[name] = run; }
+    append(...children: (Node | string)[]) { this.children.push(...children); }
+    replaceChildren(...children: (Node | string)[]) { this.children = children; }
+    contains() { return false; }
+    querySelectorAll() { return []; }
+    get text(): string { return this.children.map((c) => (typeof c === "string" ? c : c.text)).join(" "); }
+    find(id: string): Node | undefined {
+      if (this.attrs.id === id) return this;
+      for (const c of this.children) {
+        const found = typeof c === "string" ? undefined : c.find(id);
+        if (found) return found;
+      }
+      return undefined;
+    }
+  }
+  const roots = new Map<string, Node>();
+  const byId = (id: string) => {
+    const inside = [...roots.values()].map((n) => n.find(id)).find(Boolean);
+    return inside ?? roots.get(id) ?? roots.set(id, new Node("div")).get(id)!;
+  };
+  const html = readFileSync(new URL("../src/page.html", import.meta.url), "utf8");
+  runInNewContext(/<script[^>]*>([\s\S]*)<\/script>/.exec(html)![1]!, {
+    document: { getElementById: byId, createElement: (tag: string) => new Node(tag), activeElement: null },
+    matchMedia: () => ({ matches: false }),
+    location: { hash: "" },
+    addEventListener: () => {},
+    scrollTo: () => {},
+    scrollX: 0,
+    scrollY: 0,
+    setTimeout: () => 0,
+    clearInterval: () => {},
+    fetch: async () => ({ ok: true, text: async () => JSON.stringify(data) }),
+    console,
+  });
+  await new Promise((done) => setImmediate(done));
+  return byId;
+}
+
+const mean = (regions: number, repeatShare: number, functions?: number) => ({ mean: { regions, repeatShare, functions }, runs: [] });
+const call = (swarm: string, targetId: string) => ({ swarm, run: 1, call: 1, targetId, angle: "money", isNew: true });
+
+test("the chooser switches tests, and each heading follows its own numbers", async () => {
+  // test 1's summary holds no function count: it is counted from the calls
+  const first = {
+    summary: {
+      swarms: {
+        apart: { mean: { regions: 85.67, repeatShare: 0.117 }, runs: [{ run: 1 }] },
+        together: { mean: { regions: 85, repeatShare: 0.023 }, runs: [{ run: 1 }] },
+      },
+    },
+    suggestions: [call("apart", "a"), call("together", "a"), call("together", "b")],
+  };
+  const second = { summary: { swarms: { together: mean(90, 0.02, 15), guided: mean(80, 0.02, 15) } }, suggestions: [] };
+  const byId = await render({ functions: [], angles: [], tests: [first, second], progress: null, cases: [], report: null });
+  const view = () => byId("swarms").text;
+  assert.match(view(), /Test 1 +Test 2/);
+  assert.match(view(), /Rashomon working apart found more regions than the ordinary swarm \(85\.67 against 85\), had more repeats \(11\.7% against 2\.3%\) and visited fewer functions \(1 against 2\), on average/);
+  assert.match(view(), /Ordinary swarm: sharing ideas/);
+  byId("test").listeners.change!({ target: { value: "1" } });
+  assert.match(view(), /Rashomon's second design found fewer regions than the ordinary swarm \(80 against 90\), had the same share of repeats \(2\.0% against 2\.0%\) and visited as many functions \(15 against 15\)/);
+  assert.match(view(), /Rashomon, second design/);
+  assert.doesNotMatch(view(), /sharing ideas|working apart/);
+});
+
+test("the night view reads what the night writes", async () => {
+  const progress = {
+    startedAt: 1_000_000, endsAt: 8_200_000, updatedAt: 4_600_000, finishedAt: 4_600_000,
+    counts: { checked: 2 }, spend: { totalUsd: 1.5, limitUsd: 10 },
+    teams: { "team-1": { targetId: "a", angle: "money", dry: 0 } },
+    coverage: [{ targetId: "a", angle: "money", tries: 3, keys: 2 }],
+    events: [{ at: "2026-12-23T01:00:00.000Z", event: "next square", team: "team-1", to: { targetId: "a", angle: "time" } }],
+  };
+  const byId = await render({ functions: ["a"], angles: ["money"], tests: [], progress, cases: [], report: null });
+  const view = byId("tonight").text;
+  for (const said of ["1 h 0 min", "$1.50 of $10.00", "Checked: 2", "Team team-1: a, money", "next square, team team-1, to a time"]) {
+    assert.ok(view.includes(said), said);
   }
 });
 
