@@ -3,8 +3,8 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { basinRun, rulesFor, summarise, toMarkdown, type Line, type Scout } from "../src/basin-run.ts";
-import { buildScoutPrompt, type ScoutArgs } from "../src/scout.ts";
+import { basinRun, rulesFor, summarise, toMarkdown, type Line, type PlainScout, type Scout } from "../src/basin-run.ts";
+import { buildPlainPrompt, buildScoutPrompt, type PlainArgs, type ScoutArgs } from "../src/scout.ts";
 import { HMRC } from "../src/targets/hmrc.ts";
 
 function folder(t: TestContext) {
@@ -161,6 +161,94 @@ test("guided visits a new square each call, never another team's, and sees all i
   // Starting again replays the same moves.
   await go(out, async () => assert.fail("a finished call was repeated"), { designs: ["guided"], calls: 20, runs: 1 });
   await assert.rejects(go(out, fake()), /another comparison/);
+});
+
+// Says which call it is in its message; asks for an unknown function on its second call.
+function fakePlain(seen: PlainArgs[] = []): PlainScout {
+  return async ({ onInvalid: _, ...args }) => {
+    seen.push(args);
+    return {
+      suggestions: [{ input: { ...args.target.base }, reason: "r" }],
+      message: `note ${seen.length}`,
+      nextFunction: seen.length === 2 ? "nope" : HMRC[3]!.id,
+    };
+  };
+}
+const four = (plain: PlainScout, extra: object = {}) => ({ designs: ["guided", "plain"], plain, calls: 36, runs: 1, ...extra });
+const messagesIn = (out: string): any[] =>
+  readFileSync(join(out, "messages.jsonl"), "utf8").trim().split("\n").map((text) => JSON.parse(text));
+
+test("test 4: plain sees the board and no tried inputs, guided sees no messages, with equal calls", async (t) => {
+  const out = folder(t);
+  const guided: ScoutArgs[] = [];
+  const plain: PlainArgs[] = [];
+  const summary = await go(out, fake(guided), four(fakePlain(plain)));
+  assert.equal(summary.status, "complete");
+  assert.equal(guided.length, 36);
+  assert.equal(plain.length, 36);
+
+  assert.deepEqual(plain.slice(0, 3).map((a) => a.target.id), guided.slice(0, 3).map((a) => a.target.id));
+  assert.deepEqual(plain[1]!.board, [{ agent: "red", message: "note 1" }]);
+  assert.deepEqual(plain[35]!.board.map((m) => m.message), Array.from({ length: 30 }, (_, i) => `note ${i + 6}`));
+  assert.ok(plain.every((a) => !("tried" in a) && !buildPlainPrompt(a).includes("Already tried")));
+  assert.ok(guided.every((a) => !("board" in a) && !buildScoutPrompt(a).includes("note ")));
+
+  // Green asked for an unknown function and stays; red went where it asked.
+  assert.equal(plain[4]!.target.id, plain[1]!.target.id);
+  assert.equal(plain[3]!.target.id, HMRC[3]!.id);
+  const messages = messagesIn(out);
+  assert.equal(messages.length, 36);
+  const { time, ...second } = messages[1];
+  assert.ok(Date.parse(time));
+  assert.deepEqual(second, {
+    run: 1, call: 2, agent: "green", targetId: HMRC[1]!.id, message: "note 2", nextFunction: "nope", known: false,
+  });
+  assert.ok(read(out).filter((l) => l.swarm === "plain").every((l) => l.angle === undefined));
+  assert.equal(summary.swarms.plain!.mean.squares, undefined);
+});
+
+test("test 4 stops at the spending limit, says so, and starting again repeats no finished call", async (t) => {
+  const out = folder(t);
+  let left = 9;
+  const spend = { canSpend: () => left-- > 0 };
+  const stopped = await go(out, fake(), four(fakePlain(), { spend }));
+  assert.equal(stopped.status, "incomplete");
+  assert.match(readFileSync(join(out, "summary.md"), "utf8"), /5 dollar spending limit was reached/);
+  assert.equal(read(out).filter((l) => l.status).length, 9);
+  // What a stop between the two writes leaves behind.
+  appendFileSync(join(out, "messages.jsonl"), `${JSON.stringify({ ...messagesIn(out)[0], call: 6 })}\n{"run":`);
+
+  const guided: ScoutArgs[] = [];
+  const plain: PlainArgs[] = [];
+  await go(out, fake(guided), four(fakePlain(plain)));
+  assert.equal(guided.length, 36 - 5);
+  assert.equal(plain.length, 36 - 4);
+  assert.equal(plain[0]!.board.length, 4);
+  assert.equal(messagesIn(out).length, 36);
+  const again = async () => assert.fail("a finished call was repeated");
+  await go(out, again, four(again));
+});
+
+test("test 4 summary says whether guided met the rule, whichever way it went", () => {
+  const id = { time: "t", run: 1, call: 1, team: "red", targetId: "a" } as const;
+  const lines = (swarm: "guided" | "plain", keys: string[]): Line[] => {
+    const at = swarm === "guided" ? { ...id, swarm, angle: "money" as const } : { ...id, swarm };
+    const seen = new Set<string>();
+    const made = keys.map((key) => {
+      const isNew = !seen.has(key);
+      seen.add(key);
+      return { ...at, input: {}, key, isNew };
+    });
+    return [...made, { ...at, status: "ok" }];
+  };
+  const text = (ours: string[], theirs: string[]) => {
+    const summary = summarise([...lines("guided", ours), ...lines("plain", theirs)], ["guided", "plain"]);
+    return toMarkdown({ callsPerRun: 1, runsPerSwarm: 1, ...summary }).split("\n\n")[1]!;
+  };
+  const good = ["k1", "k2"];
+  const poor = ["k1", "k1"];
+  assert.match(text(good, poor), /reached 2 and 1 different regions, had 0\.0% and 50\.0% repeats and visited 1 and 1 functions, in that order, so guided met the rule/);
+  assert.match(text(poor, good), /reached 1 and 2 different regions, had 50\.0% and 0\.0% repeats.*so guided did not meet the rule/);
 });
 
 test("the first test's saved calls still give the same numbers", () => {
