@@ -591,7 +591,7 @@ function buildTown() {
     let last = 0;
     const frame = (now) => {
       requestAnimationFrame(frame);
-      if (now - last < 30 || town.byHand || !canvas.offsetParent) return;
+      if (now - last < 15 || town.byHand || !canvas.offsetParent) return;
       stepTown(town, reduced.matches ? 60 : Math.min(0.1, (now - last) / 1000));
       if (reduced.matches) town.time = 0;
       last = now;
@@ -670,7 +670,7 @@ function paintTown(town) {
   }
   const dark = Boolean(s.dark);
   MILLS.forEach((m, i) => {
-    const n = s.lights[i] ? frame(8, 14) : 0;
+    const n = s.lights[i] ? frame(8, 10) : 0;
     if (has(art.windmill)) g.drawImage(art.windmill, (n % 3) * 208, Math.floor(n / 3) * 208, 208, 208, m.x, m.y, 208, 208);
   });
   // SonarQube's gate: two posts and a bar that lifts
@@ -688,7 +688,7 @@ function paintTown(town) {
   const everyone = [...town.scouts, ...town.witnesses, town.detective, town.tirion].filter((p) => !p.hidden).sort((a, b) => a.y - b.y);
   for (const p of everyone) {
     g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(p.x, p.y + 1, 12, 5, 0, 0, 7); g.fill();
-    const step = p.walking ? [0, 1, 2, 1][frame(4, 8)] : 1;
+    const step = p.walking ? [0, 1, 2, 1][frame(4, 7.5)] : 1;
     g.drawImage(art.folk, (p.sheet % 4 + (p.sheet > 7 ? 4 : 0)) * 96 + step * 32, (p.sheet > 7 ? 0 : Math.floor(p.sheet / 4)) * 128 + p.dir * 32, 32, 32, p.x - 21, p.y - 40, 42, 42);
   }
   if (s.parcel) {
