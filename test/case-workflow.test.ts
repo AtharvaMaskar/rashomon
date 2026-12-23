@@ -520,3 +520,18 @@ test("only an assertion failure in a jest report counts as a caught bug", async 
   assert.deepEqual(await verdict(1, failed("TypeError: x is not a function")), { passed: false, assertionFailed: false });
   assert.deepEqual(await verdict(1, []), { passed: false, assertionFailed: false });
 });
+
+test("a pull request from an earlier run is linked, not waited for or merged again", async (t) => {
+  for (const code of [undefined, answer(1)]) {
+    const { root, run } = setup(t);
+    // as openPrOnce does when it finds one: nothing is committed
+    const done = await run({
+      ...(code ? { ask: code } : {}),
+      openPrOnce: async () => ({ number: 7, state: "MERGED", url: "https://github.com/o/r/pull/7" }),
+    });
+    assert.equal(done.status, code ? "needs-approval" : "checked");
+    assert.match(done.reason, /earlier run already opened a pull request: https:\/\/github\.com\/o\/r\/pull\/7/);
+    assert.equal(done.prUrl, "https://github.com/o/r/pull/7");
+    assert.deepEqual(effects(root).filter((line) => /gate|merge/.test(line)), []);
+  }
+});

@@ -578,7 +578,10 @@ export async function runCase({
       body,
       files: Object.keys(hashes),
     });
-    return { ...pr, headSha: await git(workdir, "rev-parse", "HEAD") };
+    const headSha = await git(workdir, "rev-parse", "HEAD");
+    // Nothing was committed here, so the pull request is another run's. Its commit is not ours to wait for or merge.
+    if (headSha === target.commit) return { url: pr.url, skipped: `an earlier run already opened a pull request: ${pr.url}` };
+    return { ...pr, headSha };
   }
 
   async function gate(): Promise<Json> {
@@ -660,7 +663,8 @@ export async function runCase({
     if (!written.ok) return `${differs}; no fix: ${written.reason}`;
     const proof = result<Proof>("prove_test");
     if (!proof.proven) return `${differs}; no fix: ${proof.reason}`;
-    if (result<Opened>("open_pr").skipped) return differs;
+    const { url, skipped } = result<Opened>("open_pr");
+    if (skipped) return url ? `${differs}; ${skipped}` : differs;
     const sonar = result<Gate>("gate").status;
     const gave = sonar === "UNKNOWN" ? "SonarQube gave no answer" : `SonarQube gate ${sonar}`;
     return `${differs}; a person must decide on the possible fix (${gave})`;
