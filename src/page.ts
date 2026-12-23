@@ -57,7 +57,7 @@ function cases(state: string) {
   }
   return names.flatMap((id) => {
     const file = join(state, id, "outcome.json");
-    return existsSync(file) ? [{ id, record: object(file) }] : [];
+    return existsSync(file) ? [{ id, record: object(file), source: object(join(state, id, "source.json")) }] : [];
   });
 }
 

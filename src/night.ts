@@ -8,8 +8,8 @@ import { boundaryInputs, isObject } from "./boundaries.ts";
 import { caseId } from "./case-id.ts";
 import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
 import { log, type LogEntry } from "./log.ts";
-import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type MapState } from "./map.ts";
-import { writeReport } from "./report.ts";
+import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState } from "./map.ts";
+import { tally, writeReport } from "./report.ts";
 import { rulesFor } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
 import { checkSuggestion, createScout, type ScoutArgs, type Suggestion } from "./scout.ts";
@@ -47,17 +47,21 @@ export type NightDeps = {
   sleep: (ms: number) => Promise<unknown>;
 };
 
-type Work = { targetId: string; input: Json; source: string };
+/** Where a case came from. `why` is the scout's own reason. */
+export type CaseSource = { source: "swarm" | "boundary"; team?: string; angle?: Angle; why?: string };
+type Work = { targetId: string; input: Json; origin: CaseSource };
 export type NightState = {
   startedAt: number;
   finishedAt?: number;
   map: MapState;
-  turn: "boundary" | "scout";
+  /** Swarm cases started since the last boundary case. */
+  swarmSinceBoundary: number;
+  /** The last round left nothing waiting: one boundary case goes before the next. */
+  dryRound: boolean;
   boundaryPos: number;
   boundaryTotal: number;
   /** Regions the boundary cases have used; they belong to no team's square. */
   boundaryKeys: string[];
-  teamPos: number;
   /** Every team's latest suggested inputs. */
   triedByAll: string[];
   queue: Work[];
@@ -65,7 +69,15 @@ export type NightState = {
   current: (Work & { id: string; attempts: number; starts: number }) | null;
   idleSince: number | null;
   survey: SurveyState;
-  results: { id: string; targetId: string; status: CaseRecord["status"]; reason: string; prUrl?: string; source: string }[];
+  results: {
+    id: string;
+    targetId: string;
+    status: CaseRecord["status"];
+    outcome?: CaseRecord["outcome"];
+    reason: string;
+    prUrl?: string;
+    origin: CaseSource;
+  }[];
 };
 
 const TEAMS = ["team-1", "team-2", "team-3", "team-4"];
@@ -73,6 +85,9 @@ const SCOUT_MODEL = "claude-sonnet-5-6";
 const MINUTE = 60_000;
 const MAX_STARTS = 6;
 const MAX_TRIED = 150;
+const SWARM_PER_BOUNDARY = 4;
+// ponytail: a generous guess at one scout call, held back for each before a round; a dearer call overshoots by the difference.
+const CALL_USD = 0.1;
 
 // ponytail: a fixed price, every input token at the cache-write rate, so the spend is never under-counted.
 const PRICE = { input: 2.5, output: 10 };
@@ -201,11 +216,11 @@ export async function runNight(
     : {
         startedAt: deps.now(),
         map: newMap(TEAMS, deps.targets),
-        turn: "boundary",
+        swarmSinceBoundary: 0,
+        dryRound: false,
         boundaryPos: 0,
         boundaryTotal: boundaries.length,
         boundaryKeys: [],
-        teamPos: 0,
         triedByAll: [],
         queue: [],
         current: null,
@@ -245,8 +260,8 @@ export async function runNight(
 
   async function finishCurrent(): Promise<void> {
     const current = state.current!;
-    const { id, targetId, source } = current;
-    let done: Pick<CaseRecord, "status" | "reason" | "prUrl">;
+    const { id, targetId, origin } = current;
+    let done: Pick<CaseRecord, "status" | "reason" | "prUrl" | "outcome">;
     current.starts++;
     persist();
     try {
@@ -255,6 +270,8 @@ export async function runNight(
       }
       const t = byId.get(targetId);
       if (!t) throw new Error(`unknown target: ${targetId}`);
+      mkdirSync(join(stateDir, "cases", id), { recursive: true });
+      save(join(stateDir, "cases", id, "source.json"), JSON.stringify(origin));
       const ran = await deps.runCase({
         target,
         fn: { fn: t.fn, signature: t.signature, sourceFile: t.sourceFile, field: t.field },
@@ -281,69 +298,117 @@ export async function runNight(
       }
       done = { status: "failed", reason };
     }
-    const { status, reason, prUrl } = done;
-    const result = { id, targetId, status, reason, ...(prUrl ? { prUrl } : {}), source };
+    const { status, reason, prUrl, outcome } = done;
+    const result = { id, targetId, status, reason, ...(outcome ? { outcome } : {}), ...(prUrl ? { prUrl } : {}), origin };
     state.results = [...state.results.filter((r) => r.id !== id), result];
     state.current = null;
     persist();
-    note("case finished", { caseId: id, status, reason });
+    note("case finished", { caseId: id, status, reason, ...origin });
   }
 
-  async function scout(): Promise<void> {
-    const team = TEAMS[state.teamPos % TEAMS.length]!;
-    state.teamPos++;
-    state.turn = "boundary";
-    persist();
-    const { targetId, angle } = state.map.teams[team]!;
-    const t = byId.get(targetId)!;
-    const rules = deps.rulesFor(t, t.base).map((e) => `### ${e.source}, ${e.heading}\n${e.text}`).join("\n\n");
-    const source = readFileSync(join(config.targetSrcDir, t.sourceFile), "utf8");
-    const missed = missedLines(state.survey, t.fn);
-    const code = missed.length
-      ? `${source}\n\nPlanted bugs that the existing tests did not notice:\n${missed.join("\n")}`
-      : source;
-    const suggestions = await deps.scout({
-      target: t,
-      angle,
-      rules,
-      code,
-      tried: [],
-      triedByAll: [...state.triedByAll],
-      onInvalid: ({ why }) => note("invalid suggestion", { team, why }),
-      onCost,
+  /** The four teams ask at the same time; their answers are then applied in team order, so arrival order does not matter. */
+  async function swarmRound(): Promise<void> {
+    const squares = TEAMS.map((team) => {
+      const { targetId, angle } = state.map.teams[team]!;
+      return { team, targetId, angle };
     });
-    const valid = suggestions.flatMap(({ input }) => {
-      const checked = checkSuggestion(t, input);
-      if (!checked.ok) note("invalid suggestion", { team, why: checked.reason });
-      return checked.ok ? [checked.input] : [];
+    note("swarm round", {
+      teams: Object.fromEntries(squares.map(({ team, targetId, angle }) => [team, { targetId, angle }])),
     });
-    note("scout", { team, targetId, angle, suggestions: valid.length });
+    const triedByAll = [...state.triedByAll];
+    const calls = await Promise.all(
+      squares.map(async (square) => {
+        const { team, targetId, angle } = square;
+        const began = new Date(deps.now()).toISOString();
+        const times = () => ({ began, ended: new Date(deps.now()).toISOString() });
+        try {
+          const t = byId.get(targetId)!;
+          const rules = deps.rulesFor(t, t.base).map((e) => `### ${e.source}, ${e.heading}\n${e.text}`).join("\n\n");
+          const source = readFileSync(join(config.targetSrcDir, t.sourceFile), "utf8");
+          const missed = missedLines(state.survey, t.fn);
+          const code = missed.length
+            ? `${source}\n\nPlanted bugs that the existing tests did not notice:\n${missed.join("\n")}`
+            : source;
+          const suggestions = await deps.scout({
+            target: t,
+            angle,
+            rules,
+            code,
+            tried: [],
+            triedByAll: [...triedByAll],
+            onInvalid: ({ why }) => note("invalid suggestion", { team, why }),
+            onCost,
+          });
+          const valid = suggestions.flatMap(({ input, reason }) => {
+            const checked = checkSuggestion(t, input);
+            if (!checked.ok) note("invalid suggestion", { team, why: checked.reason });
+            const why = typeof reason === "string" ? reason.slice(0, 500) : "";
+            return checked.ok ? [{ input: checked.input, why }] : [];
+          });
+          return { ...square, ...times(), t, valid };
+        } catch (error) {
+          note("error", { team, reason: message(error) });
+          return { ...square, ...times(), failed: true as const };
+        }
+      }),
+    );
 
-    // an answer with nothing usable is still a try that found nothing
-    for (const input of valid.length ? valid : [null]) {
-      const key = input === null ? null : regionKey(t, input);
-      const fresh = key !== null && !seen(key) ? key : null;
-      const result = record(state.map, { team, targetId, angle, key: fresh, at: deps.now() });
-      state.map = result.state;
-      if (input !== null) {
-        if (result.isNew) state.queue.push({ targetId, input, source: team });
-        else note("repeat", { team, targetId, key });
-        state.triedByAll = [...state.triedByAll, `${targetId} ${JSON.stringify(input)}`].slice(-MAX_TRIED);
+    // From here to persist() nothing waits: a kill leaves the whole round done or not done.
+    const at = deps.now();
+    const found: Work[][] = [];
+    for (const call of calls) {
+      const { team, targetId, angle, began, ended } = call;
+      if ("failed" in call) {
+        note("scout", { team, targetId, angle, failed: true, began, ended });
+        continue;
       }
-      if (result.moved) {
-        note("stuck", { team, reason: result.moved.reason });
-        note("move", { team, from: result.moved.from, to: result.moved.to });
-      } else if (!result.isNew && state.map.teams[team]!.dry >= 5) {
-        note("stuck", { team, reason: "there is no free square to move to" });
+      const { t, valid } = call;
+      note("scout", { team, targetId, angle, suggestions: valid.length, began, ended });
+      const mine: Work[] = [];
+      found.push(mine);
+      // an answer with nothing usable is still a try that found nothing
+      for (const suggestion of valid.length ? valid : [null]) {
+        const key = suggestion === null ? null : regionKey(t, suggestion.input);
+        const fresh = key !== null && !seen(key) ? key : null;
+        const result = record(state.map, { team, targetId, angle, key: fresh, at });
+        state.map = result.state;
+        if (suggestion !== null) {
+          const { input, why } = suggestion;
+          const origin: CaseSource = { source: "swarm", team, angle, ...(why ? { why } : {}) };
+          if (result.isNew) mine.push({ targetId, input, origin });
+          else note("repeat", { team, targetId, key });
+          state.triedByAll = [...state.triedByAll, `${targetId} ${JSON.stringify(input)}`].slice(-MAX_TRIED);
+        }
+        if (result.moved) {
+          note("stuck", { team, reason: result.moved.reason });
+          note("move", { team, from: result.moved.from, to: result.moved.to });
+        } else if (!result.isNew && state.map.teams[team]!.dry >= 5) {
+          note("stuck", { team, reason: "there is no free square to move to" });
+        }
       }
+      // back on the square the call was made on, so that every planned move below starts from there
+      state.map = moveTeam(state.map, team, { targetId, angle });
     }
     // The guided design: after every call, on to the least explored square, chosen from the one the call was made on.
-    const from = { targetId, angle };
-    state.map = moveTeam(state.map, team, from);
-    const to = nextSquare(state.map, team);
-    state.map = moveTeam(state.map, team, to);
-    note("next square", { team, from, to });
+    for (const call of calls) {
+      if ("failed" in call) continue;
+      const { team, targetId, angle } = call;
+      const to = nextSquare(state.map, team);
+      state.map = moveTeam(state.map, team, to);
+      note("next square", { team, from: { targetId, angle }, to });
+    }
+    // taken in turns between the teams
+    for (let i = 0; found.some((mine) => i < mine.length); i++) {
+      state.queue.push(...found.flatMap((mine) => mine.slice(i, i + 1)));
+    }
+    state.dryRound = !state.queue.length;
     persist();
+
+    // nothing to run at all, or every call failed: wait, so that rounds do not spin
+    const nothingLeft = state.dryRound && state.boundaryPos >= boundaries.length;
+    if (nothingLeft || calls.every((call) => "failed" in call)) {
+      await deps.sleep(Math.max(1, Math.min(nothingLeft ? MINUTE : MINUTE / 2, end - deps.now())));
+    }
   }
 
   function nextBoundary(): Work | undefined {
@@ -355,26 +420,43 @@ export async function runNight(
         continue;
       }
       state.boundaryKeys.push(key);
-      return { targetId, input, source: "boundary" };
+      return { targetId, input, origin: { source: "boundary" } };
     }
     return undefined;
   }
 
-  async function round(): Promise<void> {
+  /** Swarm cases first, one boundary case after every four; a new round only once none waits. */
+  function nextWork(): Work | undefined {
+    const due = state.swarmSinceBoundary >= SWARM_PER_BOUNDARY || (!state.queue.length && state.dryRound);
+    const boundary = due ? nextBoundary() : undefined;
+    if (boundary) {
+      state.swarmSinceBoundary = 0;
+      state.dryRound = false;
+      return boundary;
+    }
+    const work = state.queue.shift();
+    if (work) state.swarmSinceBoundary++;
+    return work;
+  }
+
+  async function step(): Promise<void> {
     if (state.current) return finishCurrent();
     const elapsed = deps.now() - state.startedAt;
-    const paid = spend.canSpend(1) && spend.total() < config.limitUsd * (elapsed / planned) + 2;
-    if (paid) {
-      endIdle();
-      let work = state.queue.shift();
-      if (!work && state.turn === "boundary") {
-        work = nextBoundary();
-        if (work) state.turn = "scout";
+    const pace = config.limitUsd * (elapsed / planned) + 2;
+    if (spend.canSpend(1) && spend.total() < pace) {
+      const work = nextWork();
+      if (work) {
+        endIdle();
+        begin(work);
+        persist();
+        return finishCurrent();
       }
-      if (!work) return scout();
-      begin(work);
-      persist();
-      return finishCurrent();
+      // A round starts on an empty queue and adds at most 20, so the queue never reaches 24.
+      const round = TEAMS.length * CALL_USD;
+      if (spend.canSpend(round) && spend.total() + round <= pace) {
+        endIdle();
+        return swarmRound();
+      }
     }
     if (!state.survey.done) {
       endIdle();
@@ -407,6 +489,7 @@ export async function runNight(
         counts,
         spend: { totalUsd: spend.total(), limitUsd: config.limitUsd },
         teams: state.map.teams,
+        bySource: tally(state.results),
         coverage: coverage(state.map),
         // ponytail: reads the whole log each round; fine for one night's log.
         events: readLog(logFile).slice(-20),
@@ -421,7 +504,7 @@ export async function runNight(
   }
   while (state.current || deps.now() < end) {
     try {
-      await round();
+      await step();
       persist();
       progress();
     } catch (error) {

@@ -33,10 +33,13 @@ test("a match runs every step in order and merges once", async (t) => {
   assert.equal(done.status, "merged", done.reason);
   assert.equal(done.prUrl, "https://github.com/me/fork/pull/7");
   assert.deepEqual(done.real, { status: "value", value: REAL });
-  assert.deepEqual(
-    logged(root).map((line) => `${line.event} ${line.step}`),
-    STEPS.flatMap((step) => [`step-start ${step}`, `step-end ${step}`]),
-  );
+  const inOrder = (steps: string[]) => steps.flatMap((step) => [`step-start ${step}`, `step-end ${step}`]);
+  const lines = logged(root).map((line) => `${line.event} ${line.step}`);
+  // the three witnesses run together, after the excerpts and before the comparison
+  assert.deepEqual(lines.slice(0, 4), inOrder(STEPS.slice(0, 2)));
+  assert.deepEqual(lines.slice(4, 7), [1, 2, 3].map((n) => `step-start witness_${n}`));
+  assert.deepEqual(lines.slice(7, 10).sort(), [1, 2, 3].map((n) => `step-end witness_${n}`));
+  assert.deepEqual(lines.slice(10), inOrder(STEPS.slice(5)));
   assert.equal(effects(root).filter((line) => line === "merge").length, 1);
   // the planted bug is gone from the working copy
   const work = join(root, "state", done.case.id, "work-1");
@@ -119,6 +122,59 @@ test("a failed step is resumed from its checkpoint", async (t) => {
   assert.equal((await run()).status, "merged");
   assert.ok(logged(root).some((line) => line.event === "resume"));
   assert.equal(effects(root).filter((line) => line === "ask 1").length, 1);
+});
+
+test("the three witnesses are asked at the same time", { timeout: 10_000 }, async (t) => {
+  const { root, run } = setup(t);
+  const waiting: (() => void)[] = [];
+  const done = await run({
+    ask: async (...args) => {
+      // none answers until all three have been asked
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+        if (waiting.length === 3) waiting.forEach((release) => release());
+      });
+      return fakes(root).ask(...args);
+    },
+  });
+  assert.equal(done.status, "merged", done.reason);
+});
+
+test("one failing witness keeps the others' answers, and only it is asked again", async (t) => {
+  const { root, run } = setup(t);
+  const failed = await run({
+    ask: async (index, request) => {
+      if (index === 1) throw new Error("offline");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return fakes(root).ask(index, request);
+    },
+  });
+  assert.match(failed.reason, /^witness_2: offline/);
+  assert.equal((await run()).status, "merged");
+  assert.deepEqual(effects(root).filter((line) => line.startsWith("ask")).sort(), ["ask 1", "ask 2", "ask 3"]);
+});
+
+test("a case killed when one witness of three has answered asks only the other two again", { timeout: 60_000 }, async (t) => {
+  const { root, target, run } = setup(t);
+  writeFileSync(join(root, "target.json"), JSON.stringify(target));
+  const script = fileURLToPath(new URL("./fixtures/case.ts", import.meta.url));
+  const child = spawn(process.execPath, [script, "ask 2,ask 3"], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => (stderr += chunk));
+  t.after(() => child.kill("SIGKILL"));
+  const id = caseId({ targetCommit: target.commit, fn: FN.fn, input: INPUT, field: FN.field });
+  const answered = join(root, "state", id, "witness_1.json");
+  while (!(existsSync(answered) && effects(root).includes("ask 2") && effects(root).includes("ask 3"))) {
+    assert.equal(child.exitCode, null, stderr);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  const exited = new Promise((resolve) => child.once("exit", (_code, signal) => resolve(signal)));
+  child.kill("SIGKILL");
+  assert.equal(await exited, "SIGKILL");
+
+  assert.equal((await run()).status, "merged");
+  const count = (line: string) => effects(root).filter((found) => found === line).length;
+  assert.deepEqual(["ask 1", "ask 2", "ask 3", "merge"].map(count), [1, 2, 2, 1]);
 });
 
 test("two attempts at a test, then the case fails", async (t) => {

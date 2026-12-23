@@ -87,7 +87,7 @@ test("a stuck team is moved and logged", async (t) => {
   assert.ok(Object.keys(state.map.squares).length > 4);
 });
 
-test("after each scout call the team moves on, and scouts see every team's latest inputs", async (t) => {
+test("after each scout round the teams move on, and scouts see every team's latest inputs", async (t) => {
   const { root, events } = setup(t);
   const seen: { tried: string[]; triedByAll: string[] }[] = [];
   let income = 1000;
@@ -103,12 +103,13 @@ test("after each scout call the team moves on, and scouts see every team's lates
   const moves = events("next square");
   assert.equal(moves.length, events("scout").length);
   for (const move of moves) assert.notDeepEqual(move.from, move.to);
-  // the second team sees what the first one suggested, inputs only
+  // one round's teams all see the same; the next round sees what they suggested, inputs only
   assert.deepEqual(seen[1]!.tried, []);
-  assert.equal(seen[1]!.triedByAll.length, 5);
-  assert.match(seen[1]!.triedByAll[0]!, /^\w+ \{"income":1000\}$/);
+  assert.deepEqual(seen[3]!.triedByAll, []);
+  assert.equal(seen[4]!.triedByAll.length, 20);
+  assert.match(seen[4]!.triedByAll[0]!, /^\w+ \{"income":1000\}$/);
   assert.equal(seen.at(-1)!.triedByAll.length, 150);
-  assert.ok(seen.at(-1)!.triedByAll.at(-1)!.includes(String(income - 6)));
+  assert.ok(seen.at(-1)!.triedByAll.at(-1)!.includes(String(income - 21)));
 });
 
 test("a case that kills the process every time is given up after 6 starts", async (t) => {
@@ -254,4 +255,167 @@ test("a bad config is refused", (t) => {
   for (const bad of [{ limitUsd: "10" }, { hours: 0 }, { seed: 1.5 }, { publish: "yes" }, { target: {} }]) {
     assert.throws(() => parseConfig({ ...config, ...bad }), /config/);
   }
+});
+
+/** A suggestion for each of five different regions. */
+const spread = () => [50, 200, 100, 0, -1].map((income) => ({ input: { income }, reason: "why this" }));
+const readState = (root: string) => JSON.parse(readFileSync(join(root, "state/night.json"), "utf8"));
+/** In the first round each team has its own angle, in team order. */
+const FIRST = ["money", "time", "people", "order"];
+
+/** Scouts that all wait for each other and then answer in the order given. */
+function together(order: number[], answer: (team: number) => ReturnType<typeof spread>, clock: { at: number }) {
+  const waiting: (() => void)[] = [];
+  return (async ({ angle, onCost }) => {
+    const team = FIRST.indexOf(angle);
+    onCost({ source: "claude", model: "m", usd: 0.01 });
+    await new Promise<void>((resolve) => {
+      waiting[team] = resolve;
+      if (waiting.filter(Boolean).length === 4) {
+        const release = waiting.splice(0);
+        order.forEach((i, n) => setTimeout(release[i]!, n * 5));
+      }
+    });
+    clock.at += 1000;
+    return answer(team);
+  }) satisfies NightDeps["scout"];
+}
+
+/** One round only: the first case ends the night. */
+async function oneRound(root: string, order: number[], answer: (team: number) => ReturnType<typeof spread>) {
+  const { clock, deps } = fakeDeps();
+  let before: ReturnType<typeof readState>;
+  await runNight(makeConfig(root), {
+    ...deps,
+    scout: together(order, answer, clock),
+    runCase: async (args) => {
+      before = readState(root);
+      clock.at += 3_600_000;
+      return finished(args);
+    },
+  });
+  return before!;
+}
+
+test("the four calls overlap, and the answers are applied in team order", { timeout: 10_000 }, async (t) => {
+  const one = setup(t);
+  const two = setup(t);
+  const forward = await oneRound(one.root, [0, 1, 2, 3], spread);
+  const reverse = await oneRound(two.root, [3, 2, 1, 0], spread);
+  assert.deepEqual(reverse, forward);
+  // taken in turns: the first case is team 1's, and the others follow one team at a time
+  assert.equal(forward.current.origin.team, "team-1");
+  assert.deepEqual(forward.queue.slice(0, 4).map((w: any) => w.origin.team), ["team-2", "team-3", "team-4", "team-1"]);
+  assert.equal(two.events("swarm round").length, 1);
+  assert.deepEqual(Object.keys(two.events("swarm round")[0]!.teams as object), ["team-1", "team-2", "team-3", "team-4"]);
+  const calls = two.events("scout");
+  assert.deepEqual(calls.map((e) => e.team), ["team-1", "team-2", "team-3", "team-4"]);
+  const latestStart = Math.max(...calls.map((e) => Date.parse(String(e.began))));
+  assert.ok(calls.every((e) => Date.parse(String(e.ended)) > latestStart));
+});
+
+test("one failed call does not lose the others'", { timeout: 10_000 }, async (t) => {
+  const { root, events } = setup(t);
+  const state = await oneRound(root, [0, 1, 2, 3], (team) => {
+    if (team === 1) throw new Error("team down");
+    return spread();
+  });
+  assert.equal(state.queue.length, 14);
+  assert.ok(events("error").some((e) => e.team === "team-2" && e.reason === "team down"));
+  assert.equal(events("scout").filter((e) => e.failed).length, 1);
+});
+
+test("a round cut off by a kill runs again: nothing is added twice and the spending stays", async (t) => {
+  const { root, events } = setup(t);
+  const config = makeConfig(root);
+  const { clock, deps } = fakeDeps();
+  let answered = 0;
+  let cut = () => {};
+  const threeAnswered = new Promise<void>((resolve) => (cut = resolve));
+  // never awaited: the fourth call never returns, so nothing more is written, as after a kill
+  void runNight(config, {
+    ...deps,
+    scout: async ({ angle, onCost }) => {
+      onCost({ source: "claude", model: "m", usd: 0.01 });
+      if (angle === "order") return new Promise<never>(() => {});
+      if (++answered === 3) cut();
+      return spread();
+    },
+  });
+  await threeAnswered;
+  assert.deepEqual(readState(root).queue, []);
+  assert.equal(createSpend(config.spendFile, 10).total(), 0.04);
+
+  const again = await oneRound(root, [0, 1, 2, 3], spread);
+  const inputs = [again.current, ...again.queue].map((w: any) => `${w.targetId} ${w.input.income}`);
+  assert.equal(inputs.length, 20);
+  assert.equal(new Set(inputs).size, 20);
+  assert.equal(events("swarm round").length, 2);
+  assert.ok(Math.abs(createSpend(config.spendFile, 10).total() - 0.08) < 1e-9);
+});
+
+test("a round waits until the money for four calls fits", async (t) => {
+  const { root, events } = setup(t);
+  const config = makeConfig(root);
+  createSpend(config.spendFile, 10).add({ source: "claude", model: "m", usd: 8.7 });
+  const later = fakeDeps({ scout: async () => spread() });
+  later.clock.at = 0;
+  await runNight(config, later.deps);
+  assert.ok(events("swarm round").length >= 1);
+
+  // 0.3 is left under the limit: less than four calls, though more than nothing
+  const tight = setup(t);
+  const other = makeConfig(tight.root);
+  createSpend(other.spendFile, 10).add({ source: "claude", model: "m", usd: 9.7 });
+  await runNight(other, fakeDeps().deps);
+  assert.equal(tight.events("swarm round").length, 0);
+});
+
+test("four swarm cases, then one boundary case, and a new round once none waits", async (t) => {
+  const { root, events } = setup(t);
+  let income = 0;
+  const ran: string[] = [];
+  const { deps } = fakeDeps();
+  const state = await runNight(makeConfig(root, { hours: 5 }), {
+    ...deps,
+    scout: async () => spread().map((s) => ({ ...s, input: { income: s.input.income + income++ / 1000 } })),
+    runCase: async (args) => deps.runCase(args),
+  });
+  for (const e of events("case finished")) ran.push(e.source === "swarm" ? String(e.team) : "boundary");
+  assert.deepEqual(ran.slice(0, 10), [
+    "team-1", "team-2", "team-3", "team-4", "boundary",
+    "team-1", "team-2", "team-3", "team-4", "boundary",
+  ]);
+  assert.ok(state.queue.length < 24);
+});
+
+test("each case keeps where it came from across a restart, and the report sets the two side by side", async (t) => {
+  const { root, events, report } = setup(t);
+  const stateFile = join(root, "state/night.json");
+  let snapshot = "";
+  const { deps } = fakeDeps({ scout: async () => spread() });
+  await runNight(makeConfig(root, { hours: 0.1 }), {
+    ...deps,
+    runCase: async (args) => {
+      snapshot ||= readFileSync(stateFile, "utf8"); // what a kill here would leave behind
+      return deps.runCase(args);
+    },
+  });
+  writeFileSync(stateFile, snapshot);
+  const state = await runNight(makeConfig(root), {
+    ...deps,
+    runCase: async (args) => ({ ...(await deps.runCase(args)), outcome: "match" }),
+  });
+  const origin = { source: "swarm", team: "team-1", angle: "money", why: "why this" };
+  const first = state.results[0]!;
+  assert.deepEqual(first.origin, origin);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, "state/cases", first.id, "source.json"), "utf8")), origin);
+  const line = events("case finished").findLast((e) => e.caseId === first.id)!;
+  assert.deepEqual({ source: line.source, team: line.team, angle: line.angle, why: line.why }, origin);
+  const boundary = state.results.find((r) => r.origin.source === "boundary")!;
+  assert.deepEqual(boundary.origin, { source: "boundary" });
+  const count = (source: string) => state.results.filter((r) => r.origin.source === source).length;
+  assert.ok(report().includes(`| cases | ${count("swarm")} | ${count("boundary")} |`), report());
+  const progress = JSON.parse(readFileSync(join(root, "state/progress.json"), "utf8"));
+  assert.equal(progress.bySource.boundary.cases, count("boundary"));
 });
