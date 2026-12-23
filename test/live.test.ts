@@ -73,7 +73,7 @@ test("the whole log goes out beside the data, and one with a secret is held back
   assert.equal(published().logAvailable, true);
 
   await run('{"reason":"sk-ant-planted"}\n');
-  assert.equal(said.at(-2), 'the log is not published: it holds the text "sk-ant"');
+  assert.equal(said.at(-2), "the log is not published: it holds something that must not be public");
   assert.equal(files(), "README.md\ndata.json");
   assert.equal(published().logAvailable, false);
 });

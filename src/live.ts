@@ -111,7 +111,7 @@ export async function live({
       // the same rules as for the data; a refused log leaves the data to go out alone
       const refused = whole && forbidden(whole.toString("utf8"), keys);
       if (refused) {
-        say(`the log is not published: it holds ${refused}`);
+        say("the log is not published: it holds something that must not be public");
         whole = null;
       }
       const text = JSON.stringify({ ...built, publishedAt, logAvailable: whole !== null });
