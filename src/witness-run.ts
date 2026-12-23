@@ -95,10 +95,13 @@ export async function makeCases(seed: number, accept: (c: StudyCase) => Promise<
         const make = (): { [key: string]: Json } => {
           if (fn === "calculateIncomeTax") {
             const scot = k % 2 === 1;
+            const income = pounds(scot ? SCOTLAND : ENGLAND, Math.floor(k / 2));
             return {
               taxYear,
               country: scot ? "Scotland" : "England/NI/Wales",
-              taxableAnnualIncome: pounds(scot ? SCOTLAND : ENGLAND, Math.floor(k / 2)),
+              taxableAnnualIncome: income,
+              // the function wants the allowance worked out already: 12,570, less 1 for every 2 over 100,000
+              personalAllowance: Math.max(0, 12570 - Math.max(0, Math.floor((income - 100000) / 2))),
             };
           }
           if (fn === "calculateStudentLoanRepayments") {

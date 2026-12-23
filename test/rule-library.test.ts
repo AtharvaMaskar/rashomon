@@ -99,7 +99,7 @@ test("the multi-year pages are given for the years they state, with that year's 
   const expected: [fn: string, years: string[], headings: string[]][] = [
     ["calculatePersonalAllowance", past, bands],
     ["calculateIncomeTax", past, bands],
-    ["calculateDividendTax", past, ["Dividends", "England, Northern Ireland and Wales"]],
+    ["calculateDividendTax", past, ["Personal Allowances", "Dividends", "England, Northern Ireland and Wales"]],
     ["calculateEmployeeNationalInsurance", ["2023/24"], [thresholds, "2.2 Employee rates"]],
     ["calculateEmployerNationalInsurance", ["2023/24"], [thresholds, "2.1 Employer rates"]],
     ["calculateClass2NationalInsurance", past, ["3.1 Class 2"]],
