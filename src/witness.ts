@@ -162,7 +162,9 @@ export function createWitnesses(options: {
     const prompt = buildPrompt(request);
     let value = await call(prompt);
     // once only, and without showing it its last reply
-    if (unquoted(value, request)) value = await call(`${prompt}\n\n${RETRY}`);
-    return parseAnswer(value, request, witness.model);
+    const again = unquoted(value, request);
+    // if the second call fails, the first reply stands
+    if (again) value = await call(`${prompt}\n\n${RETRY}`).catch(() => value);
+    return { ...parseAnswer(value, request, witness.model), ...(again ? { retried: true as const } : {}) };
   };
 }

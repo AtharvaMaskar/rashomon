@@ -185,6 +185,23 @@ test("an answer without a found quote is asked for once more, and both calls are
   }
 });
 
+test("when the second question fails, the first reply stands", async () => {
+  let calls = 0;
+  const providers = WITNESSES.map(({ id }) =>
+    functionModel({
+      id,
+      respond: () => {
+        if (calls++) throw Object.assign(new Error("refused"), { status: 400 });
+        return JSON.stringify({ ...reply, quote: "not written anywhere" });
+      },
+    }),
+  );
+  const answer = await createWitnesses({ apiKey: "unused", providers })(0, request);
+  assert.equal(answer.status, "not-enough-information");
+  assert.equal(answer.retried, true);
+  assert.equal(calls, 2);
+});
+
 test("ask runs one tool-less witness per index; two against one is split", async () => {
   const providers = WITNESSES.map(({ id }, i) =>
     functionModel({ id, respond: () => JSON.stringify({ ...reply, valueJson: i === 2 ? "25" : "20" }) }),

@@ -589,7 +589,10 @@ export async function runCase({
       ...(fix ? ["What the code returned:", ...json(result<RunResult>("run_target"))] : []),
       `Agreed value of \`${fn.field || "the whole result"}\`:`,
       ...json(agreed[0]!.value),
-      ...agreed.flatMap((a) => [`${a.model} quoted:`, ...fence(a.quote)]),
+      ...agreed.flatMap((a) => {
+        const from = result<Excerpt[]>("excerpts")[a.excerpt - 1];
+        return [`${a.model} quoted:`, ...fence(a.quote), ...(from ? ["From:", ...fence(`${from.source}, ${from.heading}`)] : [])];
+      }),
       "",
       ...(fix
         ? ["This changes behaviour. A person must decide. Rashomon will not merge it."]

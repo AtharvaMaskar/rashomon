@@ -100,3 +100,14 @@ test("drops only a block with every input number and the real result", () => {
   assert.deepEqual(dropGiveaways([giveaway], { income: "50000" }, result, "total"), [giveaway]);
   assert.deepEqual(dropGiveaways([giveaway], { income: 50000 }, { status: "timeout" }, "total"), [giveaway]);
 });
+
+test("a later worked example does not carry the case's own result on", () => {
+  const input = { taxYear: "2026/27", cumulativePaye: { monthNumber: 1, cumulativeGrossIncome: 60000, cumulativeTaxPaid: 0 } };
+  const all = loadExcerpts(library, "library README", "calculateIncomeTax");
+  assert.match(textOf(all), /16041/);
+  for (const given of [input, { ...input, personalAllowance: 12570 }]) {
+    const left = dropGiveaways(all, given, { status: "value", value: { total: 16041 } }, "total");
+    assert.doesNotMatch(textOf(left), /16,?041/);
+    fencesClosed(left);
+  }
+});

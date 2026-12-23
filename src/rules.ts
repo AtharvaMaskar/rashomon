@@ -122,7 +122,7 @@ function blocks(lines: string[]) {
   return { blocks: merged, before, after };
 }
 
-/** The excerpt without the blocks that hold every wanted number; what is left, word for word, in runs. */
+/** The excerpt without the blocks that hold every wanted number, or, in code, the last one: the real result; what is left, word for word, in runs. */
 function cut(excerpt: Excerpt, wanted: number[]): Excerpt[] {
   const lines = excerpt.text.split("\n");
   const { blocks: all, before, after } = blocks(lines);
@@ -139,6 +139,11 @@ function cut(excerpt: Excerpt, wanted: number[]): Excerpt[] {
       gone.add(b).add(next);
     }
   });
+  // a later worked example may carry this case's result on as one of its inputs
+  const answer = wanted.at(-1)!;
+  if (answer !== 0) {
+    for (const b of all) if (b.fence !== null && textNumbers(text(b)).some((n) => same(n, answer))) gone.add(b);
+  }
   if (!gone.size) return [excerpt];
 
   const removed = new Set([...gone].flatMap((b) => Array.from({ length: b.to - b.from + 1 }, (_v, i) => b.from + i)));

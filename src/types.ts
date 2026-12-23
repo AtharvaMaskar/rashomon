@@ -24,8 +24,9 @@ export type WitnessRequest = {
 };
 
 export type WitnessAnswer =
-  | { model: string; status: "answer"; value: Json; excerpt: number; quote: string; reason: string }
-  | { model: string; status: "not-enough-information"; reason: string };
+  // `retried`: the first reply had no usable quote, so the request was sent again with one line added
+  | { model: string; status: "answer"; value: Json; excerpt: number; quote: string; reason: string; retried?: true }
+  | { model: string; status: "not-enough-information"; reason: string; retried?: true };
 
 export type RunResult =
   | { status: "value"; value: Json }

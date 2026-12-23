@@ -517,6 +517,9 @@ export async function runNight(
       const mine: Work[] = [];
       found.push(mine);
       const usable = valid.filter(({ input }) => held(team, t, input, (state.unheld ??= {})));
+      // so that no team suggests them again
+      const left = valid.filter((suggestion) => !usable.includes(suggestion));
+      state.triedByAll = [...state.triedByAll, ...left.map(({ input }) => `${targetId} ${JSON.stringify(input)}`)].slice(-MAX_TRIED);
       // an answer with nothing usable is still a try that found nothing
       for (const suggestion of usable.length ? usable : [null]) {
         const key = suggestion === null ? null : regionKey(t, suggestion.input);
