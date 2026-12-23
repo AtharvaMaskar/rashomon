@@ -16,6 +16,32 @@ node src/live.ts --run <name> [--minutes <n>]       # publishes the page's data 
 
 `src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
 
+## Your own project
+
+Two optional settings point the crew at another library and its rules. Give both or neither; without them it checks the HMRC library. [`examples/shop`](../examples/shop) is a small example.
+
+`functions` lists what to check. Each entry has the fields of those in [`src/targets/hmrc.ts`](../src/targets/hmrc.ts), and `about`:
+
+| Field | Meaning |
+|---|---|
+| `id` | A name of its own for this entry |
+| `fn` | The function that `target.modulePath` exports |
+| `signature` | Its signature, as the scouts and witnesses read it |
+| `sourceFile` | Its source, relative to the target folder and inside it |
+| `field` | The dotted path of the result that is compared; `""` for the whole result |
+| `params` | Each input, by dotted path: `{"kind": "number", "limits": [..]}` or `{"kind": "choice", "values": [..]}`, either with `"optional": true`. Boundary cases are made from `limits` and `values`. |
+| `base` | An ordinary input, using only those params |
+| `about` | Words or short phrases that mark this function's rule sections |
+
+`documents` lists the written rules, **the most important first**: where two conflict, witnesses follow the earlier one. Each is `{"name", "link"}`, a Google Docs link that anyone with the link can view, or `{"name", "file"}`, the name of a `.md` or `.txt` file in `.night/documents` (no path).
+
+- Every document is read once, when the run starts, and saved in `<stateDir>/documents`. A restart uses that copy. To use a changed document, start with a new `stateDir`.
+- A document that cannot be read stops the run before any paid call, and says why. The watchdog keeps trying, so stop it and fix the document or the settings.
+- A section (from one heading to the next) belongs to a function when it holds one of its `about` phrases or its name, as whole words. A function with no such section is not run and is listed under "Not checked". Otherwise it gets every section if all come to under 20,000 characters, and if not, its own sections, best match first, up to 20,000.
+- The report's "Rules used" part names each document, when it was fetched and its hash.
+
+Two limits: the page (`src/page.ts`) still lists the HMRC functions, and writing tests and planting bugs need jest in the target.
+
 ## Records
 
 - `rehearsal-1/`: the first 30-minute rehearsal, 2026-12-23, with three deliberate kills, on older code than the long run. `log.jsonl` is the timestamped log, `spend.jsonl` what each paid call cost, `report.md` the crew's own report. That version did not count what its 7 scout calls cost, so the spending shown is slightly low.

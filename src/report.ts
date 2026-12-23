@@ -84,6 +84,7 @@ export function writeReport(
       ? [`- ${unheldTotal} suggested or boundary cases left out, no rules held: ${unheld.map(([what, n]) => `${what}: ${n}`).join("; ")}`]
       : []),
     ...[...untried].map(([targetId, angles]) => `- never tried: ${targetId}, angles ${angles.join(", ")}`),
+    ...(state.noRules ?? []).map((id) => `- ${id}: no rules found in the documents`),
     ...gaps.slice(0, MAX_GAPS).map((r) => `${head(r)}: no written rule found, ${quoted(r.reason)}`),
     ...(gaps.length > MAX_GAPS ? [`- and ${gaps.length - MAX_GAPS} more with no written rule`] : []),
     ...(state.current ? [`- case ${state.current.id} was not finished`] : []),
@@ -133,6 +134,15 @@ export function writeReport(
     "## Not checked",
     ...list(notChecked),
     "",
+    ...(state.documents
+      ? [
+          "## Rules used",
+          ...state.documents.map(
+            (d) => `- ${quoted(d.name)}: ${quoted(d.link)}, fetched ${d.fetched}, sha256 ${d.sha256.slice(0, 12)}`,
+          ),
+          "",
+        ]
+      : []),
     "## Numbers",
     `- hours really running: ${hours.toFixed(2)}`,
     `- restarts: ${restarts.length}, gaps of ${Math.round(gapSeconds)} seconds in total`,
