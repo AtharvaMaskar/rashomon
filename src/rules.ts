@@ -84,13 +84,91 @@ function textNumbers(text: string): number[] {
   return (plain.match(/(?:(?<![\w.])-)?\d+(?:\.\d+)?/g) ?? []).map(Number);
 }
 
-/** Drops excerpts holding a worked example of this very case: all its inputs and its real result. */
+type Block = { from: number; to: number; fence: number | null };
+
+/** A paragraph, table, list, or a group of lines between blank lines inside a code fence. */
+function blocks(lines: string[]) {
+  const found: Block[] = [];
+  /** The opening line of the fence that each line starts in, and of the one it ends in. */
+  const before: (number | null)[] = [];
+  const after: (number | null)[] = [];
+  let open: number | null = null;
+  let marker = "";
+  let block: Block | null = null;
+  lines.forEach((line, i) => {
+    before.push(open);
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)/s.exec(line);
+    const closes = open !== null && fence !== null && fence[1]!.startsWith(marker) && fence[2]!.trim() === "";
+    const opens = open === null && fence !== null;
+    if (opens) [open, marker] = [i, fence![1]!];
+    else if (closes) open = null;
+    after.push(open);
+    if (opens || closes || line.trim() === "") block = null;
+    else if (block) block.to = i;
+    else found.push((block = { from: i, to: i, fence: open }));
+  });
+  // a list with blank lines between its items is still one list
+  const item = /^ {0,3}([-*+]|\d+[.)])\s/;
+  const merged: Block[] = [];
+  for (const next of found) {
+    const last = merged.at(-1);
+    const sameList =
+      last && last.fence === null && next.fence === null && item.test(lines[last.from]!) &&
+      (item.test(lines[next.from]!) || /^\s{2}/.test(lines[next.from]!)) &&
+      lines.slice(last.to + 1, next.from).every((line) => line.trim() === "");
+    if (sameList) last.to = next.to;
+    else merged.push({ ...next });
+  }
+  return { blocks: merged, before, after };
+}
+
+/** The excerpt without the blocks that hold every wanted number; what is left, word for word, in runs. */
+function cut(excerpt: Excerpt, wanted: number[]): Excerpt[] {
+  const lines = excerpt.text.split("\n");
+  const { blocks: all, before, after } = blocks(lines);
+  const text = (b: Block) => lines.slice(b.from, b.to + 1).join("\n");
+  const holds = (...some: Block[]) => {
+    const present = textNumbers(some.map(text).join("\n"));
+    return wanted.every((n) => present.some((p) => same(p, n)));
+  };
+  const alone = all.map((b) => holds(b));
+  const gone = new Set(all.filter((_b, i) => alone[i]));
+  all.forEach((b, i) => {
+    const next = all[i + 1];
+    if (next && b.fence !== null && next.fence === b.fence && !alone[i] && !alone[i + 1] && holds(b, next)) {
+      gone.add(b).add(next);
+    }
+  });
+  if (!gone.size) return [excerpt];
+
+  const removed = new Set([...gone].flatMap((b) => Array.from({ length: b.to - b.from + 1 }, (_v, i) => b.from + i)));
+  const kept: Excerpt[] = [];
+  for (let start = 0; start < lines.length; start++) {
+    if (removed.has(start)) continue;
+    let end = start;
+    while (end + 1 < lines.length && !removed.has(end + 1)) end++;
+    let [a, b] = [start, end];
+    start = end;
+    // no empty fence: leave out a closing line at the start and an opening line at the end
+    while (a <= b && (lines[a]!.trim() === "" || (before[a] !== null && after[a] === null))) a++;
+    while (b >= a && (lines[b]!.trim() === "" || (before[b] === null && after[b] !== null))) b--;
+    if (a > b) continue;
+    const run = lines.slice(a, b + 1);
+    if (before[a] !== null) run.unshift(lines[before[a]!]!);
+    if (after[b] !== null) run.push(/(`{3,}|~{3,})/.exec(lines[after[b]!]!)![1]!);
+    kept.push({ ...excerpt, text: run.join("\n").trimEnd() });
+  }
+  return kept;
+}
+
+/**
+ * Takes out a worked example of this very case: a block holding all its input numbers and its real result,
+ * or two neighbouring blocks inside one code fence that do together.
+ * ponytail: an example spread over several prose paragraphs gets through.
+ */
 export function dropGiveaways(excerpts: Excerpt[], input: Json, result: RunResult, field: string): Excerpt[] {
   const real = result.status === "value" ? pick(result.value, field) : undefined;
   const wanted = inputNumbers(input);
   if (typeof real !== "number" || wanted.length === 0) return excerpts;
-  return excerpts.filter((excerpt) => {
-    const present = textNumbers(excerpt.text);
-    return ![...wanted, real].every((n) => present.some((p) => same(p, n)));
-  });
+  return excerpts.flatMap((excerpt) => cut(excerpt, [...wanted, real]));
 }

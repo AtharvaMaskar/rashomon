@@ -9,7 +9,7 @@ import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
 import { log, type LogEntry } from "./log.ts";
 import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState } from "./map.ts";
 import { tally, writeReport } from "./report.ts";
-import { rulesFor } from "./rule-library.ts";
+import { hasRules, rulesFor, yearAndCountry } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
 import { checkSuggestion, createScout, SCOUT_MODEL, UNKNOWN_USD, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
@@ -41,6 +41,7 @@ export type NightDeps = {
   ) => Promise<Suggestion[]>;
   surveyStep: typeof surveyStep;
   rulesFor: typeof rulesFor;
+  hasRules: typeof hasRules;
   targets: TargetFn[];
   now: () => number;
   sleep: (ms: number) => Promise<unknown>;
@@ -61,6 +62,8 @@ export type NightState = {
   dryRound: boolean;
   boundaryPos: number;
   boundaryTotal: number;
+  /** Suggestions and boundary inputs left out for want of rules, counted by "function year". */
+  unheld?: Record<string, number>;
   /** Regions the boundary cases have used; they belong to no team's square. */
   boundaryKeys: string[];
   /** Every team's latest suggested inputs. */
@@ -111,6 +114,7 @@ function realDeps(apiKey: string): NightDeps {
     scout: ({ onCost, ...args }) => createScout({ apiKey, onCost })(args),
     surveyStep,
     rulesFor,
+    hasRules,
     targets: HMRC,
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
@@ -155,6 +159,22 @@ function shuffle<T>(items: T[], seed: number): T[] {
   return items;
 }
 
+/** One line telling the scouts which years and countries have written rules for this function. */
+function heldLine(t: TargetFn, held: NightDeps["hasRules"]): string {
+  const choices = (name: string) => {
+    const param = t.params[name];
+    return param?.kind === "choice" ? param.values : [];
+  };
+  const years = choices("taxYear");
+  if (!years.length) return "";
+  const countries = choices("country");
+  const parts = (countries.length ? countries : [undefined]).map((country) => {
+    const found = years.filter((taxYear) => held(t, { taxYear, ...(country === undefined ? {} : { country }) }));
+    return `${country === undefined ? "" : `${country}: `}${found.join(", ") || "none"}`;
+  });
+  return `Written rules are held for this function only for these tax years: ${parts.join("; ")}.`;
+}
+
 /** The message with every key replaced, for the log. */
 export function redacted(message: string, keys: string[]): string {
   return keys.reduce((text, key) => (key ? text.replaceAll(key, "[key]") : text), message);
@@ -194,16 +214,29 @@ export async function runNight(
     throw new Error("surveyDir must be a separate copy of the target");
   }
   const byId = new Map(deps.targets.map((t) => [t.id, t]));
-  const boundaries = shuffle(
-    deps.targets.flatMap((t) => boundaryInputs(t).map((input) => ({ targetId: t.id, input }))),
-    config.seed,
-  );
+  const stateFile = join(stateDir, "night.json");
+  const restarted = existsSync(stateFile);
   const spend = createSpend(config.spendFile, config.limitUsd);
   const note = (event: string, details: object = {}) => log(logFile, { event, ...details });
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-  const stateFile = join(stateDir, "night.json");
-  const restarted = existsSync(stateFile);
+  /** Whether rules are held for the case; if not, it is logged and counted, when there is somewhere to count. */
+  function held(team: string, t: TargetFn, input: Json, counts: Record<string, number> | null): boolean {
+    if (deps.hasRules(t, input)) return true;
+    if (counts) {
+      const { year, country } = yearAndCountry(input);
+      note("no rules held", { team, function: t.fn, year, country });
+      counts[`${t.fn} ${year}`] = (counts[`${t.fn} ${year}`] ?? 0) + 1;
+    }
+    return false;
+  }
+  // boundary inputs are counted once, when the night starts
+  const unheld: Record<string, number> = {};
+  const boundaries = shuffle(
+    deps.targets.flatMap((t) => boundaryInputs(t).map((input) => ({ targetId: t.id, input }))),
+    config.seed,
+  ).filter(({ targetId, input }) => held("boundary", byId.get(targetId)!, input, restarted ? null : unheld));
+
   const state: NightState = restarted
     ? JSON.parse(readFileSync(stateFile, "utf8"))
     : {
@@ -213,6 +246,7 @@ export async function runNight(
         dryRound: false,
         boundaryPos: 0,
         boundaryTotal: boundaries.length,
+        unheld,
         boundaryKeys: [],
         triedByAll: [],
         queue: [],
@@ -371,7 +405,10 @@ export async function runNight(
         const times = () => ({ began, ended: new Date(deps.now()).toISOString() });
         try {
           const t = byId.get(targetId)!;
-          const rules = deps.rulesFor(t, t.base).map((e) => `### ${e.source}, ${e.heading}\n${e.text}`).join("\n\n");
+          const rules = [
+            ...deps.rulesFor(t, t.base).map((e) => `### ${e.source}, ${e.heading}\n${e.text}`),
+            heldLine(t, deps.hasRules),
+          ].filter(Boolean).join("\n\n");
           const source = readFileSync(join(config.targetSrcDir, t.sourceFile), "utf8");
           const missed = missedLines(state.survey, t.fn);
           const code = missed.length
@@ -421,8 +458,9 @@ export async function runNight(
       note("scout", { team, targetId, angle, suggestions: valid.length, began, ended });
       const mine: Work[] = [];
       found.push(mine);
+      const usable = valid.filter(({ input }) => held(team, t, input, (state.unheld ??= {})));
       // an answer with nothing usable is still a try that found nothing
-      for (const suggestion of valid.length ? valid : [null]) {
+      for (const suggestion of usable.length ? usable : [null]) {
         const key = suggestion === null ? null : regionKey(t, suggestion.input);
         const fresh = key !== null && !seen(key) ? key : null;
         const result = record(state.map, { team, targetId, angle, key: fresh, at });

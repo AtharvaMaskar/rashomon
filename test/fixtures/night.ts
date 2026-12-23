@@ -61,6 +61,7 @@ export function fakeDeps(replaced: Partial<NightDeps> = {}) {
     now: () => clock.at,
     sleep: async (ms) => void (clock.at += ms),
     rulesFor: () => [],
+    hasRules: () => true,
     scout: async () => [],
     surveyStep: async () => ({ ...newSurvey(), done: true }),
     online: async () => true,
