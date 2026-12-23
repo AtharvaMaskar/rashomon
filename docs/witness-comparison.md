@@ -23,3 +23,20 @@ This is test 3. It asks a different question from tests 1 and 2, which are in [s
 **What would support keeping them apart:** measure 1 is higher when shared. If it is equal or lower, we say so. If there are hardly any wrong answers, we say the test could not tell.
 
 A failed call is retried twice, then its case is left out of both sides and counted. Nothing is dropped or added afterwards. Spending stops at 4 dollars.
+
+## The result
+
+Raw data: [`runs/witness-comparison`](../runs/witness-comparison). The run reached its 4 dollar limit before the last cases: 54 of 60 cases ran in group A, and 18 of 20 in group B.
+
+| | A: three Haiku 5.5, sealed | A: shared | B: our real trio, sealed | B: shared |
+|---|---|---|---|---|
+| All three give the same wrong answer (main measure) | 16.7% (9 of 54) | 16.7% (9 of 54) | 0% (0 of 18) | 0% (0 of 18) |
+| Pairs with the same wrong answer | 17.3% | 16.7% | 0% | 0% |
+| Single answers that are correct | 63.0% | 60.5% | **100% (54 of 54)** | 96.3% (52 of 54) |
+| "Not enough information" | 17.9% | 22.2% | 0% | 3.7% |
+
+**This does not support our reason for keeping witnesses apart.** In group A, sharing left the main measure the same. In group B there were no wrong answers, so the test could not tell. We did not see the rise the study reports; its agents, task and way of sharing were different.
+
+**What it did show: the choice of witnesses matters more than hiding their answers.** Three small models agreed on the same wrong answer in 1 case out of 6. The trio Rashomon uses gave 54 correct answers out of 54, on ordinary amounts with the official rates in hand. The night looks for awkward cases, which are harder, so expect it to do worse there.
+
+We still keep the witnesses apart. It costs nothing, and an answer given alone is easier for a person to weigh.
