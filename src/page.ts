@@ -1,0 +1,123 @@
+// A read-only page over the night's state files and the swarm comparison. Served on 127.0.0.1 only.
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { isObject } from "./boundaries.ts";
+import { ANGLES } from "./map.ts";
+import { HMRC } from "./targets/hmrc.ts";
+
+/** The file's text, or null when it cannot be read. */
+function text(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The file's JSON object, or null when it is missing, half written or not an object. */
+function object(file: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text(file) ?? "");
+    return isObject(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Calls of the comparison, without the inputs. A line cut off mid-write is left out. */
+function suggestions(file: string) {
+  const all = text(file);
+  if (all === null) return null;
+  return all.split("\n").flatMap((line) => {
+    try {
+      const value: unknown = JSON.parse(line);
+      if (!isObject(value)) return [];
+      const { swarm, run, call, targetId, angle, isNew, status } = value;
+      return [{ swarm, run, call, targetId, angle, isNew, status }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function cases(state: string) {
+  let names: string[];
+  try {
+    names = readdirSync(state, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return null;
+  }
+  return names.flatMap((id) => {
+    const file = join(state, id, "outcome.json");
+    return existsSync(file) ? [{ id, record: object(file) }] : [];
+  });
+}
+
+export function data(state: string, comparison: string) {
+  return {
+    functions: HMRC.map((target) => target.id),
+    angles: ANGLES,
+    night: object(join(state, "night.json")),
+    progress: object(join(state, "progress.json")),
+    cases: cases(state),
+    report: text(join(state, "report.md")),
+    summary: object(join(comparison, "summary.json")),
+    suggestions: suggestions(join(comparison, "suggestions.jsonl")),
+  };
+}
+
+export function createPage(state: string, comparison: string): Server {
+  const html = readFileSync(new URL("./page.html", import.meta.url), "utf8");
+  const server = createServer((request, response) => {
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const send = (code: number, type: string, body: string, headers: Record<string, string> = {}) => {
+      response.writeHead(code, {
+        "Content-Type": `${type}; charset=utf-8`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+        ...headers,
+      });
+      response.end(body);
+    };
+    // Another site's name pointing at this machine must not read the data.
+    const host = request.headers.host;
+    if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return send(403, "text/plain", "wrong host\n");
+    if (request.method === "GET" && request.url === "/") {
+      const nonce = randomBytes(16).toString("base64");
+      return send(200, "text/html", html.replaceAll("__NONCE__", nonce), {
+        "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      });
+    }
+    if (request.method === "GET" && request.url === "/data") {
+      return send(200, "application/json", JSON.stringify(data(state, comparison)));
+    }
+    send(404, "text/plain", "not found\n");
+  });
+  return server;
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: { state: { type: "string" }, comparison: { type: "string" }, port: { type: "string" } },
+  });
+  const port = Number(values.port ?? 4173);
+  if (!values.state || !values.comparison || !Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error("usage: node src/page.ts --state <folder> --comparison <folder> [--port n]");
+  }
+  const server = createPage(values.state, values.comparison);
+  server.listen(port, "127.0.0.1", () => {
+    const address = server.address();
+    console.log(`http://127.0.0.1:${typeof address === "object" && address ? address.port : port}/`);
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
