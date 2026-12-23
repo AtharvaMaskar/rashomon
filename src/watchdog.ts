@@ -1,10 +1,10 @@
 // Keeps the night running: starts night.ts again after any end that is not success.
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { log } from "./log.ts";
+import { loadRun } from "./runs.ts";
 
 export type WatchOptions = {
   script: string;
@@ -80,17 +80,16 @@ export function parseKillEvery(text: string): [number, number] {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { values } = parseArgs({ options: { config: { type: "string" }, "kill-every": { type: "string" } } });
-    if (!values.config) {
-      throw new Error("usage: node src/watchdog.ts --config <night.json> [--kill-every <min>-<max>]");
-    }
-    const { logFile } = JSON.parse(readFileSync(values.config, "utf8"));
+    const { values } = parseArgs({ options: { run: { type: "string" }, "kill-every": { type: "string" } } });
+    if (!values.run) throw new Error("usage: node src/watchdog.ts --run <name> [--kill-every <min>-<max>]");
+    const { name, config } = loadRun(values.run);
+    const logFile = (config as { logFile?: unknown } | null)?.logFile;
     if (typeof logFile !== "string" || !logFile) throw new Error("config: logFile must be a non-empty string");
     const stop = new AbortController();
-    for (const name of ["SIGTERM", "SIGINT"] as const) process.on(name, () => stop.abort());
+    for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => stop.abort());
     await watch({
       script: fileURLToPath(new URL("./night.ts", import.meta.url)),
-      args: ["--config", values.config],
+      args: ["--run", name],
       logFile,
       signal: stop.signal,
       ...(values["kill-every"] ? { killEvery: parseKillEvery(values["kill-every"]) } : {}),

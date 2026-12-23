@@ -73,7 +73,8 @@ export function fakeDeps(replaced: Partial<NightDeps> = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = process.argv[2]!;
+  // the folder it is started in: no path comes from an argument
+  const root = process.cwd();
   const effects = join(root, "effects");
   let skipped = 0;
   await runNight(makeConfig(root), {

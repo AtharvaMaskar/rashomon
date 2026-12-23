@@ -134,7 +134,7 @@ for (const hang of ["ask 2", "write_test", "pr created"]) {
     const { root, target, run } = setup(t);
     writeFileSync(join(root, "target.json"), JSON.stringify(target));
     const script = fileURLToPath(new URL("./fixtures/case.ts", import.meta.url));
-    const child = spawn(process.execPath, [script, root, hang], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(process.execPath, [script, hang], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     child.stderr.on("data", (chunk) => (stderr += chunk));
     t.after(() => child.kill("SIGKILL"));

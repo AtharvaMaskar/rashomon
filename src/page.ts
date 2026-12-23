@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isObject } from "./boundaries.ts";
 import { ANGLES } from "./map.ts";
+import { loadRun } from "./runs.ts";
 import { HMRC } from "./targets/hmrc.ts";
 
 /** The file's text, or null when it cannot be read. */
@@ -107,15 +108,20 @@ export function createPage(state: string, comparisons: string[]): Server {
   return server;
 }
 
+/** The repository's two swarm tests, in order. */
+export const COMPARISONS = ["basin-comparison", "swarm-comparison-2"].map((name) =>
+  fileURLToPath(new URL(`../runs/${name}`, import.meta.url)),
+);
+
 function main() {
-  const { values } = parseArgs({
-    options: { state: { type: "string" }, comparison: { type: "string", multiple: true }, port: { type: "string" } },
-  });
+  const { values } = parseArgs({ options: { run: { type: "string" }, port: { type: "string" } } });
   const port = Number(values.port ?? 4173);
-  if (!values.state || !values.comparison || !Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error("usage: node src/page.ts --state <folder> --comparison <folder> [--comparison <folder>] [--port n]");
+  if (!values.run || !Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error("usage: node src/page.ts --run <name> [--port n]");
   }
-  const server = createPage(values.state, values.comparison);
+  const state = (loadRun(values.run).config as { stateDir?: unknown } | null)?.stateDir;
+  if (typeof state !== "string" || !state) throw new Error("config: stateDir must be a non-empty string");
+  const server = createPage(state, COMPARISONS);
   server.listen(port, "127.0.0.1", () => {
     const address = server.address();
     console.log(`http://127.0.0.1:${typeof address === "object" && address ? address.port : port}/`);

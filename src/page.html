@@ -207,7 +207,7 @@ function headline() {
   const part = (key, show, more, less, same) => {
     if (a[key] === null || b[key] === null) return null;
     const [x, y] = [show(a[key]), show(b[key])];
-    const word = x === y ? same : parseFloat(x) > parseFloat(y) ? more : less;
+    const word = x === y ? same : Number.parseFloat(x) > Number.parseFloat(y) ? more : less;
     return `${word} (${x} against ${y})`;
   };
   const parts = [
@@ -419,13 +419,27 @@ function drawCases() {
 /* Report */
 
 /** Bold only; everything else stays as written. */
-const inline = (text) => text.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? el("strong", null, part) : part));
+function inline(text) {
+  const parts = [];
+  let from = 0;
+  // by hand: a regex rescans the whole line from every unclosed "**"
+  for (;;) {
+    const open = text.indexOf("**", from);
+    const close = open < 0 ? -1 : text.indexOf("**", open + 3);
+    if (close < 0) break;
+    parts.push(text.slice(from, open), el("strong", null, text.slice(open + 2, close)));
+    from = close + 2;
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 
 function markdown(source) {
   const out = [];
   const lines = source.split(/\r?\n/);
-  const item = /^\s*([-*]|\d+\.)\s+(.*)$/;
+  // one space only, the rest trimmed later: "\s+(.*)" can backtrack for long
+  const item = /^\s*([-*]|\d+\.)\s(.*)$/;
   const starts = (line) => /^(#{1,6}\s|\s*\||```)/.test(line) || item.test(line);
   for (let i = 0; i < lines.length; ) {
     const line = lines[i];
@@ -447,7 +461,7 @@ function markdown(source) {
     } else if (item.test(line)) {
       const ordered = /^\s*\d/.test(line);
       const items = [];
-      for (; i < lines.length && item.test(lines[i]); i++) items.push(el("li", null, inline(lines[i].match(item)[2])));
+      for (; i < lines.length && item.test(lines[i]); i++) items.push(el("li", null, inline(lines[i].match(item)[2].trimStart())));
       out.push(el(ordered ? "ol" : "ul", null, items));
     } else {
       const para = [line];
