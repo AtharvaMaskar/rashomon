@@ -1,0 +1,81 @@
+import ts from "typescript";
+
+const MAX_BUGS = 12;
+
+const SWAPS: Partial<Record<ts.SyntaxKind, string>> = {
+  [ts.SyntaxKind.GreaterThanToken]: ">=",
+  [ts.SyntaxKind.GreaterThanEqualsToken]: ">",
+  [ts.SyntaxKind.LessThanToken]: "<=",
+  [ts.SyntaxKind.LessThanEqualsToken]: "<",
+  [ts.SyntaxKind.PlusToken]: "-",
+  [ts.SyntaxKind.MinusToken]: "+",
+};
+
+/** The body of a top-level `function fn` or `const fn = () =>`. */
+function findBody(file: ts.SourceFile, fn: string): ts.ConciseBody | undefined {
+  for (const statement of file.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === fn && statement.body) return statement.body;
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(name) || name.text !== fn || !initializer) continue;
+      if (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) return initializer.body;
+    }
+  }
+  return undefined;
+}
+
+/** The first expression the function itself returns; returns of nested functions do not count. */
+function firstReturn(node: ts.Node): ts.Expression | undefined {
+  if (ts.isReturnStatement(node)) return node.expression;
+  if (ts.isFunctionLike(node) || ts.isClassLike(node)) return undefined;
+  return ts.forEachChild(node, firstReturn);
+}
+
+/** Up to 12 copies of `source`, each with one small bug in the body of `fn`, in source order. */
+export function plantBugs(source: string, fn: string): { label: string; source: string }[] {
+  const file = ts.createSourceFile("target.ts", source, ts.ScriptTarget.Latest, true);
+  const body = findBody(file, fn);
+  if (!body) return [];
+
+  const edits: { start: number; end: number; text: string }[] = [];
+  const replace = (node: ts.Node, text: string) =>
+    edits.push({ start: node.getStart(file), end: node.end, text });
+
+  const returned = ts.isBlock(body) ? firstReturn(body) : body;
+  if (returned && returned.getText(file) !== "0") replace(returned, "0");
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeNode(node) || ts.isInterfaceDeclaration(node)) return;
+    if (ts.isBinaryExpression(node)) {
+      const swap = SWAPS[node.operatorToken.kind];
+      if (swap) replace(node.operatorToken, swap);
+    } else if (ts.isPropertyAccessExpression(node) && node.expression.getText(file) === "Math") {
+      if (node.name.text === "max") replace(node.name, "min");
+      if (node.name.text === "min") replace(node.name, "max");
+    } else if (ts.isNumericLiteral(node) && (node.parent as ts.NamedDeclaration).name !== node) {
+      const number = Number(node.text);
+      // A trailing dot matters in `1..toString()`.
+      const dot = node.getText(file).endsWith(".") ? "." : "";
+      if (number + 1 !== number) replace(node, `${number + 1}${dot}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(body);
+
+  return edits
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+    .slice(0, MAX_BUGS)
+    .map(({ start, end, text }) => {
+      const before = source.slice(0, start);
+      const after = source.slice(end);
+      const original = source.slice(start, end);
+      // Keep tokens apart: `a+-b` must not become `a--b`, nor `return(x)` become `return0`.
+      const left = (text === "0" && /[\w$]$/.test(before)) || ((text === "+" || text === "-") && before.endsWith(text));
+      const right = (text === "0" && /^[\w$]/.test(after)) || ((text === "+" || text === "-") && after.startsWith(text));
+      const line = file.getLineAndCharacterOfPosition(start).line + 1;
+      return {
+        label: `line ${line}: ${original.replace(/\s+/g, " ").slice(0, 40)} -> ${text}`,
+        source: `${before}${left ? " " : ""}${text}${right ? " " : ""}${after}`,
+      };
+    });
+}
