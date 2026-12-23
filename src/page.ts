@@ -155,8 +155,12 @@ export function createPage(state: string, comparisons: string[], extra: Extra = 
     if (request.method === "GET" && request.url === "/") {
       const nonce = randomBytes(16).toString("base64");
       return send(200, "text/html", html.replaceAll("__NONCE__", nonce), {
-        "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+        "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       });
+    }
+    const picture = /^\/town\/(map|folk|windmill|campfire|waterfall)\.png$/.exec(request.url ?? "")?.[1];
+    if (request.method === "GET" && picture) {
+      return send(200, "image/png", readFileSync(new URL(`./town/${picture}.png`, import.meta.url)));
     }
     if (request.method === "GET" && request.url === "/data") {
       return send(200, "application/json", JSON.stringify(data(state, comparisons, extra)));

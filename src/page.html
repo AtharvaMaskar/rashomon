@@ -46,22 +46,12 @@ ul.plain > li { border-bottom: 1px solid var(--rule); padding: 6px 0; }
 .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
 .answers > div { border-top: 2px solid var(--rule); }
 .now { font-size: clamp(20px, 3.5vw, 30px); line-height: 1.3; margin: 8px 0; font-weight: 600; }
-.stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px 24px; align-items: start; }
+.stage { display: grid; gap: 16px; }
 .stage > * { min-width: 0; }
-svg.town { display: block; width: 100%; max-width: 620px; height: auto; border: 1px solid var(--rule); }
-svg.town text { fill: var(--paper); font-size: 10px; text-anchor: middle; }
-svg.town .lit text.on { fill: var(--ink); }
-svg.town [role=button] { cursor: pointer; }
-.place { fill: #19223a; stroke: var(--rule); }
-.lit .place { fill: var(--amber); }
-.person { transition: transform .8s; }
-.person text { font-size: 9px; }
-.scout, .witness, .detective, .tirion { stroke: var(--ink); }
-.scout { fill: #7fc4ff; } .witness { fill: #e8e0cc; } .detective { fill: #ffc23d; } .tirion { fill: #8fe0a0; }
-.shade { fill: #000; opacity: .8; }
+canvas.town { display: block; width: 100%; height: auto; border: 1px solid var(--rule); cursor: pointer; }
 .hidden { display: none; }
 input[type=range] { flex: 1 1 200px; min-width: 0; accent-color: var(--amber); }
-.log { max-height: 640px; overflow-y: auto; }
+.log { max-height: 360px; overflow-y: auto; }
 .journey li[aria-current=step] { color: var(--amber); font-weight: 600; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; list-style: none; padding: 0; }
 .numbers li { border: 1px solid var(--rule); border-left: 4px solid var(--amber); padding: 8px 12px; font-size: 20px; font-weight: 600; }
@@ -510,159 +500,232 @@ function playPause() {
 
 /* The town */
 
-const HOUSE_W = 90;
-const HOUSE_H = 88;
-
-/** A label on at most `lines` rows. */
-function label(text, x, y, lines = 3, cls) {
-  const rows = [""];
-  for (const word of text.split(" ")) {
-    const last = rows.length - 1;
-    if (!rows[last]) rows[last] = word;
-    else if (`${rows[last]} ${word}`.length <= 16) rows[last] += ` ${word}`;
-    else rows.push(word);
-  }
-  if (rows.length > lines) rows.splice(lines - 1, Infinity, `${rows[lines - 1]}\u2026`);
-  return rows.map((r, i) => svg("text", { x, y: y + i * 11, class: cls }, r));
-}
-
-/** A place or person that filters the log when chosen. */
-function choosable(value, name, ...children) {
-  return svg("g", {
-    role: "button", tabindex: "0", "aria-label": `${name}. Show its lines in the log.`,
-    onclick: () => setFilter(value),
-    onkeydown: (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      e.preventDefault();
-      setFilter(value);
-    },
-  }, svg("title", null, name), ...children);
-}
-
-/** Flat figures, each with its own shape and letter. */
-function figureOf(kind, tag) {
-  const body = {
-    scout: svg("path", { class: kind, d: "M-7 14 Q-7 0 0 0 Q7 0 7 14 Z" }),
-    witness: svg("path", { class: kind, d: "M-9 14 L0 -1 L9 14 Z" }),
-    detective: svg("path", { class: kind, d: "M-9 7 L0 -1 L9 7 L0 15 Z" }),
-    tirion: svg("path", { class: kind, d: "M-8 0 H8 V14 H-8 Z" }),
-  }[kind];
-  return [svg("circle", { class: kind, cx: 0, cy: -6, r: 5 }), body, svg("text", { x: 0, y: 24 }, tag)];
-}
-
-const moveTo = (made, x, y) => (made.style.transform = `translate(${x}px, ${y}px)`);
+/**
+ * The town, with AI Town's map and characters (src/town/CREDITS.md). The log decides who goes where;
+ * the walking in between is only drawn. Positions are pixels of the 1280 by 832 map.
+ */
+const TOWN_W = 1280, TOWN_H = 832, STREET = 608, LANE = 928;
+const MILLS = [288, 496, 704].map((x) => ({ x, y: 346 }));
+const GATE = { x: 1010, y: 596 }, DOOR = { x: 1168, y: 566 };
+const SHORT_NAMES = {
+  calculatePersonalAllowance: "Tax-free allowance", calculateIncomeTax: "Income tax", "calculateIncomeTax:cumulative": "Monthly tax",
+  calculateEmployeeNationalInsurance: "Worker NI", calculateEmployerNationalInsurance: "Employer NI",
+  "calculateEmployeeNationalInsurance:dated": "Worker NI by date", "calculateEmployerNationalInsurance:dated": "Employer NI by date",
+  calculateClass2NationalInsurance: "Flat-rate NI", calculateClass3NationalInsurance: "Voluntary NI", calculateClass4NationalInsurance: "Self-employed NI",
+  calculateStudentLoanRepayments: "Student loans", calculatePensionAnnualAllowance: "Pensions", calculateCorporationTax: "Company tax",
+  calculateApprenticeshipLevy: "Training levy", calculateDividendTax: "Dividends",
+};
+const picture = (name) => {
+  if (typeof Image === "undefined") return null;
+  const image = new Image();
+  image.src = `/town/${name}.png`;
+  return image;
+};
 
 function buildTown() {
-  const functions = list(data.functions);
-  const rows = Math.max(1, Math.ceil(functions.length / 4));
-  const top = rows * HOUSE_H + 14;
-  const town = { houses: new Map(), rooms: [], scouts: [], top };
-
-  const houses = functions.map((fn, i) => {
-    const x = (i % 4) * HOUSE_W;
-    const y = Math.floor(i / 4) * HOUSE_H + 6;
-    town.houses.set(fn, { x, y });
-    return choosable(`fn=${fn}`, `House: ${functionWords(fn)}`,
-      svg("path", { class: "place", d: `M${x + 5} ${y + 12} L${x + 45} ${y} L${x + 85} ${y + 12} V${y + 44} H${x + 5} Z` }),
-      label(functionWords(fn), x + 45, y + 18));
+  const canvas = el("canvas", { class: "town", width: TOWN_W * 2, height: TOWN_H * 2, role: "img", "aria-label": "The crew's town. The log below says the same in words." });
+  const signs = new Map(list(data.functions).slice(0, 15).map((fn, i) => [fn, { x: 240 + (i % 8) * 128, y: 660 + Math.floor(i / 8) * 96 }]));
+  const person = (sheet, name, x, y) => ({ sheet, name, x, y, path: [], dir: 0, goal: "", hidden: false });
+  const town = {
+    canvas, signs, time: 0, state: null,
+    art: Object.fromEntries(["map", "folk", "windmill", "campfire", "waterfall"].map((n) => [n, picture(n)])),
+    scouts: [0, 4, 5, 8].map((sheet, i) => person(sheet, `Scout ${i + 1}`, 330 + i * 60, STREET)),
+    witnesses: [1, 2, 7].map((sheet, i) => person(sheet, `Witness ${i + 1}`, MILLS[i].x + 160, 570)),
+    detective: person(3, "Detective", 688, 190), tirion: person(6, "Tirion", 880, 190),
+  };
+  canvas.addEventListener("click", (e) => {
+    const box = canvas.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width * TOWN_W, y = (e.clientY - box.top) / box.height * TOWN_H;
+    const near = (p) => Math.hypot(p.x - x, p.y - 16 - y) < 34;
+    const sign = [...signs].find(([, p]) => near(p));
+    const mill = MILLS.findIndex((m) => x > m.x && x < m.x + 208 && y > m.y && y < m.y + 208);
+    const scout = town.scouts.findIndex(near);
+    if (scout >= 0) setFilter(`team=team-${scout + 1}`);
+    else if (near(town.tirion)) setFilter("who=tirion");
+    else if (near(town.detective)) setFilter("who=detective");
+    else if (sign) setFilter(`fn=${sign[0]}`);
+    else if (mill >= 0) setFilter(`witness=${mill + 1}`);
   });
-  const streets = Array.from({ length: rows }, (_, r) =>
-    svg("rect", { x: 0, y: (r + 1) * HOUSE_H - 4, width: 360, height: 6, fill: "#38415a" }));
-
-  const rooms = [0, 1, 2].map((i) => {
-    const x = 4 + i * 119;
-    const seal = svg("path", { d: `M${x + 68} ${top + 40} h30 v20 h-30 z m0 0 l15 11 l15 -11`, fill: "#e8e0cc", stroke: "#0f1729", class: "hidden" });
-    const state = svg("text", { x: x + 57, y: top + 74, class: "on" }, "");
-    const room = choosable(`witness=${i + 1}`, `Witness ${i + 1}'s closed room`,
-      svg("rect", { class: "place", x, y: top, width: 114, height: 80, "stroke-width": 3 }),
-      svg("text", { x: x + 57, y: top + 13, class: "on" }, `Witness ${i + 1}'s room`),
-      seal, state,
-      svg("g", { transform: `translate(${x + 34}, ${top + 36})` }, figureOf("witness", "")));
-    town.rooms.push({ room, seal, state });
-    return room;
-  });
-
-  const desk = top + 90;
-  const gate = desk + 82;
-  town.deskNote = svg("text", { x: 88, y: desk + 56 }, "");
-  town.answers = svg("text", { x: 88, y: desk + 69 }, "");
-  town.shopNote = svg("text", { x: 272, y: desk + 68 }, "");
-  town.gateNote = svg("text", { x: 88, y: gate + 66 }, "");
-  town.parcel = svg("g", { class: "person hidden" },
-    svg("rect", { x: -9, y: -8, width: 18, height: 16, fill: "#ffc23d" }),
-    svg("path", { d: "M0 -8 V8 M-9 0 H9", stroke: "#0f1729" }));
-  town.door = svg("g", null);
-  const places = [
-    choosable("who=detective", "The detective's desk",
-      svg("rect", { class: "place", x: 4, y: desk, width: 170, height: 74 }),
-      svg("text", { x: 88, y: desk + 13 }, "Detective's desk"), town.deskNote, town.answers),
-    choosable("who=tirion", "Tirion's workshop",
-      svg("rect", { class: "place", x: 186, y: desk, width: 170, height: 74 }),
-      svg("text", { x: 271, y: desk + 13 }, "Tirion's workshop"), town.shopNote),
-    choosable("who=sonar", "SonarQube's check",
-      svg("rect", { class: "place", x: 4, y: gate, width: 170, height: 72 }),
-      svg("path", { d: `M100 ${gate + 20} v34 M120 ${gate + 20} v34 M96 ${gate + 20} h28`, stroke: "#e8e0cc", "stroke-width": 3, fill: "none" }),
-      svg("text", { x: 88, y: gate + 13 }, "SonarQube's check"), town.gateNote),
-    svg("g", null,
-      svg("rect", { class: "place", x: 186, y: gate, width: 170, height: 72 }),
-      svg("text", { x: 271, y: gate + 13 }, "Your door"),
-      svg("rect", { x: 200, y: gate + 20, width: 30, height: 46, fill: "#38415a" }),
-      town.door),
-  ];
-  town.scouts = [0, 1, 2, 3].map((i) => choosable(`team=team-${i + 1}`, `Scout ${i + 1}`, figureOf("scout", `S${i + 1}`)));
-  town.detective = choosable("who=detective", "The detective", figureOf("detective", "D"));
-  town.tirion = choosable("who=tirion", "Tirion", figureOf("tirion", "T"));
-  for (const person of [...town.scouts, town.detective, town.tirion]) person.setAttribute("class", "person");
-  // the strip under the last row is where scouts stand before the log sends them anywhere
-  const height = gate + 118;
-  town.darkText = svg("text", { x: 180, y: height / 2 }, "");
-  town.dark = svg("g", { class: "hidden", "pointer-events": "none" },
-    svg("rect", { class: "shade", x: 0, y: 0, width: 360, height }), town.darkText);
-  town.svg = svg("svg", { class: "town", viewBox: `0 0 360 ${height}`, role: "group", "aria-label": "The crew's town. The log beside it says the same in words." },
-    streets, houses, rooms, places, town.parcel, town.scouts, town.detective, town.tirion, town.dark);
-  town.desk = desk;
-  town.gate = gate;
+  if (typeof requestAnimationFrame === "function") {
+    let last = 0;
+    const frame = (now) => {
+      requestAnimationFrame(frame);
+      if (now - last < 30 || town.byHand || !canvas.offsetParent) return;
+      stepTown(town, reduced.matches ? 60 : Math.min(0.1, (now - last) / 1000));
+      if (reduced.matches) town.time = 0;
+      last = now;
+      paintTown(town);
+    };
+    requestAnimationFrame(frame);
+  }
   return town;
 }
 
+/** Sends someone along the lane and the street, never through a mill. */
+function send(p, x, y) {
+  const goal = `${x},${y}`;
+  if (p.goal === goal) return;
+  p.goal = goal;
+  p.path = [];
+  const above = (v) => v < 340; // the clearing where the detective and Tirion work
+  if (above(p.y) !== above(y)) p.path.push([LANE, above(p.y) ? 215 : STREET], [LANE, above(p.y) ? STREET : 215]);
+  else if (!above(y) && Math.abs(p.x - x) > 40 && Math.abs(p.y - y) > 40) p.path.push([p.x, STREET], [x, STREET]);
+  p.path.push([x, y]);
+}
+
+function stepTown(town, seconds) {
+  town.time += seconds;
+  for (const p of [...town.scouts, ...town.witnesses, town.detective, town.tirion]) {
+    let left = seconds * 150;
+    p.walking = p.path.length > 0;
+    while (left > 0 && p.path.length) {
+      const [x, y] = p.path[0];
+      const far = Math.hypot(x - p.x, y - p.y);
+      if (far > 1) p.dir = Math.abs(x - p.x) > Math.abs(y - p.y) ? (x < p.x ? 1 : 2) : y < p.y ? 3 : 0;
+      const share = far <= left ? 1 : left / far;
+      p.x += (x - p.x) * share;
+      p.y += (y - p.y) * share;
+      left -= far;
+      if (share === 1) p.path.shift();
+    }
+    if (!p.path.length) p.dir = 0;
+  }
+}
+
+/** Takes the state at the moment on screen. */
 function drawTown(town, s) {
+  town.state = s;
   s.scouts.forEach((where, i) => {
-    const house = where && town.houses.get(where.fn);
-    // without a line that sends them anywhere, scouts stand between the desks
-    if (house) moveTo(town.scouts[i], house.x + 15 + i * 20, house.y + 58);
-    else moveTo(town.scouts[i], 140 + i * 26, town.gate + 90);
+    const sign = where && town.signs.get(where.fn);
+    if (!sign) return;
+    const key = `${where.fn}|${where.angle}`;
+    if (town.scouts[i].at !== key) Object.assign(town.scouts[i], { at: key, since: town.time });
+    send(town.scouts[i], sign.x - 48 + i * 30, sign.y + 34);
   });
-  town.rooms.forEach(({ room, seal, state }, i) => {
-    room.setAttribute("class", s.lights[i] ? "lit" : "dim");
-    seal.setAttribute("class", s.envelopes[i] && !s.lights[i] ? "" : "hidden");
-    put(state, s.lights[i] ? "Light on" : s.envelopes[i] ? "Sealed" : "Light off");
+  town.witnesses.forEach((p, i) => {
+    p.hidden = s.lights[i];
+    send(p, MILLS[i].x + (s.envelopes[i] ? 104 : 160), 572);
   });
-  const sleuth = s.active && (s.step === "run_target" || s.step === "compare");
-  moveTo(town.detective, sleuth ? 24 : 158, town.desk + 30);
-  put(town.deskNote, sleuth ? (s.step === "compare" ? "Comparing answers" : "Running the code") : "");
+  const compared = s.answersFor && (s.step === "compare" || s.step === "write_test");
+  if (s.active && (s.lights.some(Boolean) || s.step === "compare")) send(town.detective, 480, STREET + 6);
+  else if (!compared) send(town.detective, 688, 190);
+  const carrying = s.parcel && s.parcel.place === "gate" && s.active;
+  if (carrying) send(town.tirion, GATE.x - 34, STREET + 4);
+  else send(town.tirion, s.workshop ? 846 : 880, s.workshop ? 238 : 190);
+}
+
+function paintTown(town) {
+  const { canvas, art, state: s, time } = town;
+  const g = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!g || !s || !art.map || !art.map.complete || !art.folk.complete) return;
+  const has = (image) => image.complete && image.naturalWidth;
+  const frame = (n, speed) => Math.floor(time * speed) % n;
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(art.map, 0, 0);
+  if (has(art.waterfall)) for (let i = 0; i < 4; i++) {
+    g.drawImage(art.waterfall, frame(6, 8) * 32, 32, 32, 96, 32 + i * 32, 192, 32, 96);
+    g.drawImage(art.waterfall, frame(6, 8) * 32, 192, 32, 64, 32 + i * 32, 256, 32, 64);
+  }
+  const dark = Boolean(s.dark);
+  MILLS.forEach((m, i) => {
+    const n = s.lights[i] ? frame(8, 14) : 0;
+    if (has(art.windmill)) g.drawImage(art.windmill, (n % 3) * 208, Math.floor(n / 3) * 208, 208, 208, m.x, m.y, 208, 208);
+  });
+  // SonarQube's gate: two posts and a bar that lifts
+  const open = s.parcel && s.parcel.place === "through";
+  g.fillStyle = "#3b2a1c"; g.fillRect(GATE.x - 4, GATE.y - 66, 12, 78); g.fillRect(GATE.x + 58, GATE.y - 66, 12, 78);
+  g.fillStyle = "#8a6238"; g.fillRect(GATE.x - 2, GATE.y - 64, 8, 74); g.fillRect(GATE.x + 60, GATE.y - 64, 8, 74);
+  g.fillStyle = "#3b2a1c"; g.fillRect(GATE.x - 8, GATE.y - 78, 82, 16); g.fillStyle = "#b07c45"; g.fillRect(GATE.x - 6, GATE.y - 76, 78, 11);
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#f3ead2" : open ? "#4fae62" : "#d9483b"; g.fillRect(GATE.x + 6 + i * 9, GATE.y - (open ? 58 : 22), 9, 7); }
+  if (has(art.campfire) && !dark) g.drawImage(art.campfire, frame(4, 7) * 32, 0, 32, 32, 798, 208, 32, 32);
+
+  const parcel = (x, y) => {
+    g.fillStyle = "#3b2a1c"; g.fillRect(x - 9, y - 9, 18, 17); g.fillStyle = "#ffc23d"; g.fillRect(x - 7, y - 7, 14, 13);
+    g.fillStyle = "#b5542f"; g.fillRect(x - 1, y - 7, 3, 13); g.fillRect(x - 7, y - 2, 14, 3);
+  };
+  const everyone = [...town.scouts, ...town.witnesses, town.detective, town.tirion].filter((p) => !p.hidden).sort((a, b) => a.y - b.y);
+  for (const p of everyone) {
+    g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(p.x, p.y + 1, 12, 5, 0, 0, 7); g.fill();
+    const step = p.walking ? [0, 1, 2, 1][frame(4, 8)] : 1;
+    g.drawImage(art.folk, (p.sheet % 4 + (p.sheet > 7 ? 4 : 0)) * 96 + step * 32, (p.sheet > 7 ? 0 : Math.floor(p.sheet / 4)) * 128 + p.dir * 32, 32, 32, p.x - 21, p.y - 40, 42, 42);
+  }
+  if (s.parcel) {
+    if (s.parcel.place === "through") parcel(DOOR.x - 62, DOOR.y + 4);
+    else if (s.parcel.place === "stopped") parcel(GATE.x - 22, GATE.y + 22);
+    else parcel(town.tirion.x + 16, town.tirion.y - 8);
+  }
+
+  // night, and the lights in it
+  g.fillStyle = dark ? "rgba(3,5,14,.86)" : "rgba(14,20,72,.42)";
+  g.fillRect(0, 0, TOWN_W, TOWN_H);
+  const glow = (x, y, r, strength) => {
+    const light = g.createRadialGradient(x, y, 2, x, y, r);
+    light.addColorStop(0, `rgba(255,186,84,${strength})`); light.addColorStop(1, "rgba(255,150,40,0)");
+    g.fillStyle = light; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  if (!dark) {
+    g.globalCompositeOperation = "lighter";
+    const flicker = 0.04 * Math.sin(time * 9);
+    glow(814, 226, s.workshop ? 170 : 90, (s.workshop ? 0.6 : 0.4) + flicker);
+    glow(1168, 526, 80, 0.3); glow(688, 140, 80, 0.25); glow(GATE.x + 33, GATE.y - 60, 80, 0.3);
+    MILLS.forEach((m, i) => glow(m.x + 104, m.y + 140, s.lights[i] ? 150 : 60, s.lights[i] ? 0.75 : 0.16));
+    g.globalCompositeOperation = "source-over";
+    for (let i = 0; i < 26; i++) {
+      const shine = Math.sin(time * 1.6 + i * 2.1);
+      if (shine > 0) { g.fillStyle = `rgba(255,240,150,${shine * 0.8})`; g.fillRect(270 + (i * 137) % 980 + Math.sin(time * 0.5 + i) * 14, 330 + (i * 89) % 470 + Math.cos(time * 0.6 + i) * 10, 2.5, 2.5); }
+    }
+  }
+
+  const write = (text, x, y, size, color, weight = 600) => {
+    g.font = `${weight} ${size}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "rgba(10,14,34,.9)"; g.strokeText(text, x, y);
+    g.fillStyle = color; g.fillText(text, x, y);
+  };
+  const busy = new Set(s.scouts.map((w) => w && w.fn));
+  for (const [fn, p] of town.signs) write(SHORT_NAMES[fn] || functionWords(fn).slice(0, 20), p.x, p.y - 26, 13, busy.has(fn) && !dark ? "#ffc23d" : "#e8e0cc");
+  if (dark) {
+    write(s.dark.onPurpose ? "We killed the crew on purpose" : "The crew has stopped", TOWN_W / 2, 390, 40, "#e8e0cc");
+    write(clock(s.dark.at), TOWN_W / 2, 440, 26, "#ffc23d");
+    return;
+  }
+  write("Detective", 688, 88, 16, "#e8e0cc"); write("Tirion's workshop", 880, 88, 16, "#e8e0cc");
+  write("SonarQube's gate", GATE.x + 33, GATE.y - 94, 16, "#e8e0cc"); write("Your tent", DOOR.x, 436, 16, "#e8e0cc");
+  MILLS.forEach((m, i) => write(`Witness ${i + 1}`, m.x + 104, m.y - 2, 16, s.lights[i] ? "#ffc23d" : "#e8e0cc"));
+  for (const p of town.scouts) write(p.name, p.x, p.y + 12, 11, "#bfe0ff");
+
+  const letter = (x, y, w = 30) => {
+    const h = w * 0.68;
+    g.fillStyle = "#0f1729"; g.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4); g.fillStyle = "#f6efdc"; g.fillRect(x - w / 2, y - h / 2, w, h);
+    g.strokeStyle = "#b5542f"; g.lineWidth = 2; g.beginPath(); g.moveTo(x - w / 2, y - h / 2); g.lineTo(x, y + 2); g.lineTo(x + w / 2, y - h / 2); g.stroke();
+  };
+  const bubble = (text, x, y) => {
+    g.font = "600 17px system-ui, sans-serif";
+    const w = g.measureText(text).width + 24, left = Math.max(6, Math.min(TOWN_W - w - 6, x - w / 2));
+    g.fillStyle = "#0f1729"; g.fillRect(left - 3, y - 36, w + 6, 34); g.fillRect(left, y - 39, w, 40);
+    g.fillStyle = "#fdf8ea"; g.fillRect(left, y - 36, w, 34);
+    g.fillStyle = "#0f1729"; g.fillRect(x - 7, y - 2, 14, 7); g.fillRect(x - 4, y + 5, 8, 4); g.fillStyle = "#fdf8ea"; g.fillRect(x - 4, y - 3, 8, 7);
+    g.fillStyle = "#0f1729"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, left + w / 2, y - 18);
+  };
+  s.envelopes.forEach((sealed, i) => { if (sealed && !s.lights[i]) letter(MILLS[i].x + 138, 556, 26); });
+  s.lights.forEach((on, i) => { if (on) bubble("Reading the rules…", MILLS[i].x + 104, MILLS[i].y + 96); });
+  town.scouts.forEach((p, i) => {
+    const where = s.scouts[i];
+    if (where && where.angle && !p.path.length && time - p.since < 9 + i) bubble(`Odd ${{ money: "amounts", time: "dates", people: "people", order: "histories" }[where.angle] || where.angle}?`, p.x, p.y - 46);
+  });
   const answers = s.answersFor ? list(obj(known.get(s.answersFor)?.record).answers) : [];
-  put(town.answers, answers.length
-    ? answers.map((a) => (obj(a).status === "answer" ? figure(obj(a).value, pounds()) : "no answer")).join(" | ").slice(0, 34)
-    : "");
-  moveTo(town.tirion, s.workshop ? 271 : 340, town.desk + 30);
-  put(town.shopNote, s.workshop ? (s.step === "prove_test" ? "Trying the test" : "Writing a test") : "");
-  town.parcel.setAttribute("class", s.parcel ? "person" : "person hidden");
-  if (s.parcel) moveTo(town.parcel, { gate: 72, stopped: 72, through: 148 }[s.parcel.place], town.gate + 36);
-  put(town.gateNote, s.parcel ? { gate: "Parcel waiting", stopped: "Parcel stopped", through: "Parcel let through" }[s.parcel.place] : "");
-
-  const n = s.letters.length;
-  const posted = `${n}|${s.letters.at(-1)?.caseId}`;
-  // redrawn only when the letters change, so that the link keeps keyboard focus
-  if (town.posted === posted) town.dark.setAttribute("class", s.dark ? "" : "hidden");
-  else put(town.door, n
-    ? svg("a", { href: "#findings", "aria-label": `${counted(n, "letter", "letters")} at your door. Open the case.`, onclick: (e) => openFinding(e, s.letters.at(-1).caseId) },
-        svg("path", { d: `M250 ${town.gate + 30} h44 v28 h-44 z m0 0 l22 16 l22 -16`, fill: "#ffc23d", stroke: "#0f1729" }),
-        svg("text", { x: 320, y: town.gate + 48 }, counted(n, "letter", "letters")))
-    : svg("text", { x: 290, y: town.gate + 46 }, "No letters"));
-  town.posted = posted;
-
-  town.dark.setAttribute("class", s.dark ? "" : "hidden");
-  put(town.darkText, s.dark ? `${s.dark.onPurpose ? "Stopped on purpose" : "Stopped"} at ${clock(s.dark.at)}` : "");
+  const { detective, tirion } = town;
+  if (s.active && s.step === "run_target") bubble("Running the real code…", detective.x, detective.y - 46);
+  else if (answers.length && s.active && (s.step === "compare" || s.step === "write_test"))
+    bubble(answers.map((a) => (obj(a).status === "answer" ? figure(obj(a).value, pounds()) : "no answer")).join("  |  ").slice(0, 60), detective.x, detective.y - 46);
+  if (s.workshop) bubble(s.step === "prove_test" ? "Does it catch a planted bug?" : "Writing a test…", tirion.x, tirion.y - 46);
+  else if (s.active && s.parcel && s.parcel.place === "gate" && !tirion.path.length) bubble("Waiting for SonarQube…", tirion.x, tirion.y - 46);
+  const passed = s.parcel && s.parcel.place === "through" && s.parcel.caseId === s.caseId;
+  if (passed) bubble("Passed and merged", GATE.x + 33, GATE.y - 112);
+  if (s.letters.length) {
+    letter(DOOR.x, DOOR.y - 4 + Math.sin(time * 3) * 3, 36);
+    bubble(`${counted(s.letters.length, "letter", "letters")} for you`, DOOR.x, DOOR.y - 28);
+  }
 }
 
 /* The Live view */
@@ -763,7 +826,7 @@ function buildLive() {
     el("div", { class: "stage" },
       el("div", null,
         el("div", { class: "bar" }, ui.mode, ui.clock),
-        ui.town.svg,
+        ui.town.canvas,
         el("div", { class: "bar" }, ui.play, el("label", { for: "speed" }, "Speed"), ui.speed, ui.back, ui.slider),
         ui.quiet),
       el("div", null, el("h2", null, "What happened"), ui.chooser, ui.lines)),
