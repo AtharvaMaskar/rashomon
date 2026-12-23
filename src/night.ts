@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { boundaryInputs, isObject } from "./boundaries.ts";
 import { caseId } from "./case-id.ts";
 import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
+import { checkSettings, loadDocuments, type CustomFn, type DocumentSetting, type UsedDocument } from "./documents.ts";
 import { log, type LogEntry } from "./log.ts";
 import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState } from "./map.ts";
 import { tally, writeReport } from "./report.ts";
@@ -30,6 +31,9 @@ export type Config = {
   /** A separate built copy of the target that only the survey changes. */
   surveyDir: string;
   seed: number;
+  /** A project's own functions and rule documents: both or neither. Without them, the HMRC library. */
+  functions?: CustomFn[];
+  documents?: DocumentSetting[];
 };
 
 export type RunCase = typeof runCase;
@@ -47,6 +51,9 @@ export type NightDeps = {
   sleep: (ms: number) => Promise<unknown>;
   /** Whether GitHub and Anthropic can both be reached. */
   online: () => Promise<boolean>;
+  /** For the rule documents; tests replace them. */
+  fetch?: typeof globalThis.fetch;
+  documentsDir?: string;
 };
 
 /** Where a case came from. `why` is the scout's own reason. */
@@ -64,6 +71,9 @@ export type NightState = {
   boundaryTotal: number;
   /** Suggestions and boundary inputs left out for want of rules, counted by "function year". */
   unheld?: Record<string, number>;
+  /** The rule documents of a run that has its own, and the functions they say nothing about. */
+  documents?: UsedDocument[];
+  noRules?: string[];
   /** Regions the boundary cases have used; they belong to no team's square. */
   boundaryKeys: string[];
   /** Every team's latest suggested inputs. */
@@ -196,6 +206,7 @@ export function parseConfig(raw: unknown): Config {
   }
   if (typeof value.publish !== "boolean") throw new Error("config: publish must be true or false");
   if (!Number.isInteger(value.seed)) throw new Error("config: seed must be a whole number");
+  if (value.functions !== undefined || value.documents !== undefined) checkSettings(value.functions, value.documents);
   return value as Config;
 }
 
@@ -205,7 +216,6 @@ export async function runNight(
   keys: { anthropicKey?: string; sonarToken?: string } = {},
 ): Promise<NightState> {
   const { anthropicKey = "", sonarToken = "" } = keys;
-  const deps = { ...realDeps(anthropicKey), ...replaced };
   const { target, logFile, publish } = config;
   const stateDir = resolve(config.stateDir);
   mkdirSync(stateDir, { recursive: true });
@@ -213,11 +223,27 @@ export async function runNight(
   if ([target.dir, config.targetSrcDir].some((dir) => real(dir) === real(config.surveyDir))) {
     throw new Error("surveyDir must be a separate copy of the target");
   }
-  const byId = new Map(deps.targets.map((t) => [t.id, t]));
   const stateFile = join(stateDir, "night.json");
   const restarted = existsSync(stateFile);
-  const spend = createSpend(config.spendFile, config.limitUsd);
   const note = (event: string, details: object = {}) => log(logFile, { event, ...details });
+
+  /** The settings' own functions and documents, read before anything is paid for. */
+  async function ownRules(functions: CustomFn[], documents: DocumentSetting[]) {
+    const { used, sectionsFor } = await loadDocuments(documents, {
+      stateDir,
+      restarted,
+      documentsDir: replaced.documentsDir,
+      fetch: replaced.fetch,
+      onLeftOut: (id, sections) => note("rules left out", { function: id, sections }),
+    });
+    const targets = functions.filter((fn) => sectionsFor(fn).length);
+    const deps: Partial<NightDeps> = { targets, rulesFor: (t) => sectionsFor(t as CustomFn), hasRules: () => true };
+    return { deps, used, noRules: functions.filter((fn) => !targets.includes(fn)).map((fn) => fn.id) };
+  }
+  const own = config.functions && config.documents ? await ownRules(config.functions, config.documents) : undefined;
+  const deps = { ...realDeps(anthropicKey), ...own?.deps, ...replaced };
+  const byId = new Map(deps.targets.map((t) => [t.id, t]));
+  const spend = createSpend(config.spendFile, config.limitUsd);
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
   /** Whether rules are held for the case; if not, it is logged and counted, when there is somewhere to count. */
@@ -255,6 +281,7 @@ export async function runNight(
         survey: newSurvey(),
         results: [],
       };
+  if (own) Object.assign(state, { documents: state.documents ?? own.used, noRules: own.noRules });
   const persist = () => save(stateFile, JSON.stringify(state));
   persist();
   const surveyOptions = { dir: resolve(config.surveyDir), targets: deps.targets };
@@ -407,7 +434,7 @@ export async function runNight(
           const t = byId.get(targetId)!;
           const rules = [
             ...deps.rulesFor(t, t.base).map((e) => `### ${e.source}, ${e.heading}\n${e.text}`),
-            heldLine(t, deps.hasRules),
+            own ? "" : heldLine(t, deps.hasRules),
           ].filter(Boolean).join("\n\n");
           const source = readFileSync(join(config.targetSrcDir, t.sourceFile), "utf8");
           const missed = missedLines(state.survey, t.fn);
@@ -595,7 +622,8 @@ export async function runNight(
   } catch (error) {
     note("error", { reason: `restoring the survey copy: ${message(error)}` });
   }
-  while (state.current || deps.now() < end) {
+  // no function with rules: nothing to do but report it
+  while (deps.targets.length && (state.current || deps.now() < end)) {
     try {
       await step();
       persist();
@@ -654,6 +682,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch (error) {
     console.error(`the night failed (${error instanceof Error ? error.name : "error"}); see the run's log`);
     const reason = redacted(error instanceof Error ? error.message : String(error), [anthropicKey, sonarToken]);
+    // a document's name and why it cannot be read are safe to show
+    if (error instanceof Error && error.name === "DocumentError") console.error(reason);
     log(config.logFile, { event: "night failed", reason });
     process.exit(1);
   }

@@ -1,0 +1,36 @@
+{
+  "target": {
+    "repo": "you/shop",
+    "projectKey": "unused-while-publish-is-false",
+    "dir": "examples/shop",
+    "modulePath": "lib/index.js",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "stateDir": ".night/shop/state",
+  "logFile": ".night/logs/shop.jsonl",
+  "spendFile": ".night/logs/shop-spend.jsonl",
+  "limitUsd": 2,
+  "hours": 0.25,
+  "publish": false,
+  "targetSrcDir": "examples/shop",
+  "surveyDir": ".night/shop-survey",
+  "seed": 1,
+  "functions": [
+    {
+      "id": "priceOrder",
+      "fn": "priceOrder",
+      "signature": "priceOrder(input: { price: number; discountPercent?: number; coupon?: number; delivery?: \"standard\" | \"express\" | \"collect\" }): { discounted: number; delivery: number; total: number }",
+      "sourceFile": "src/discount.js",
+      "field": "total",
+      "params": {
+        "price": { "kind": "number", "limits": [40] },
+        "discountPercent": { "kind": "number", "limits": [0, 100], "optional": true },
+        "coupon": { "kind": "number", "limits": [10, 40], "optional": true },
+        "delivery": { "kind": "choice", "values": ["standard", "express", "collect"], "optional": true }
+      },
+      "base": { "price": 30, "coupon": 10 },
+      "about": ["price", "discount", "coupon", "delivery", "customer pays"]
+    }
+  ],
+  "documents": [{ "name": "Shop pricing rules", "file": "shop-rules.md" }]
+}

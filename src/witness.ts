@@ -71,6 +71,10 @@ export function buildPrompt(request: WitnessRequest): string {
     `Signature: ${request.signature}`,
     `Input (JSON): ${JSON.stringify(request.input)}`,
     `Field asked for: ${request.field === "" ? "the whole result" : request.field}`,
+    // only the excerpts of a run's own documents are ranked
+    ...(request.excerpts.some((e) => (e as { ranked?: boolean }).ranked)
+      ? ["If two excerpts conflict, the one with the lower number wins."]
+      : []),
     "Excerpts:",
     ...excerpts,
   ].join("\n\n");
