@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { functionModel } from "@future-agi/omega-core/testing";
+import { decide } from "../src/compare.ts";
+import type { WitnessRequest } from "../src/types.ts";
+import { buildPrompt, createWitnesses, parseAnswer, WITNESSES } from "../src/witness.ts";
+
+const request: WitnessRequest = {
+  fn: "calculateTax",
+  signature: "calculateTax(income: number)",
+  input: { income: 100 },
+  field: "total",
+  excerpts: [{ source: "README.md", heading: "Rates", text: "Tax is 20%\nof income." }],
+};
+const reply = { status: "answer", valueJson: "20", excerpt: 1, quote: "Tax is 20% of income.", reason: "rate" };
+
+test("the prompt holds the request's fields and nothing else", () => {
+  const extra = {
+    ...request,
+    code: "return income * 0.25",
+    result: { status: "value", value: 987654 },
+    excerpts: [{ ...request.excerpts[0]!, secret: "hidden-on-excerpt" }],
+  };
+  const prompt = buildPrompt(extra);
+  assert.doesNotMatch(prompt, /0\.25|987654|hidden-on-excerpt/);
+  assert.match(prompt, /\[1\] README\.md, "Rates"\nTax is 20%/);
+});
+
+test("parseAnswer accepts a real quote across whitespace", () => {
+  assert.deepEqual(parseAnswer(reply, request, "m"), {
+    model: "m", status: "answer", value: 20, excerpt: 1, quote: reply.quote, reason: "rate",
+  });
+});
+
+test("parseAnswer rejects what it cannot verify", () => {
+  const bad = [
+    { ...reply, quote: "Tax is 25% of income." },
+    { ...reply, quote: "  " },
+    { ...reply, excerpt: 2 },
+    { ...reply, excerpt: 0 },
+    { ...reply, valueJson: "twenty" },
+    { ...reply, valueJson: "1e999" },
+    { ...reply, status: "sure" },
+    null,
+  ];
+  for (const raw of bad) assert.equal(parseAnswer(raw, request, "m").status, "not-enough-information");
+});
+
+test("the Anthropic request carries the key and model and offers no tool", async (t) => {
+  const sent: { headers: Headers; body: any }[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    sent.push({ headers: new Headers(init.headers), body: JSON.parse(String(init.body)) });
+    const events = [
+      { type: "message_start", message: { id: "msg_1", role: "assistant", content: [], usage: { input_tokens: 1, output_tokens: 1 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: JSON.stringify(reply) } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 1 } },
+      { type: "message_stop" },
+    ];
+    return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), {
+      headers: { "content-type": "text/event-stream" },
+    });
+  });
+  const answer = await createWitnesses({ apiKey: "test-key" })(2, request);
+  assert.equal(answer.status, "answer");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.headers.get("x-api-key"), "test-key");
+  assert.equal(sent[0]!.body.model, "claude-haiku-5-5");
+  assert.equal(sent[0]!.body.tools, undefined);
+});
+
+test("ask runs one tool-less witness per index; two against one is split", async () => {
+  const providers = WITNESSES.map(({ id }, i) =>
+    functionModel({ id, respond: () => JSON.stringify({ ...reply, valueJson: i === 2 ? "25" : "20" }) }),
+  );
+  const ask = createWitnesses({ apiKey: "unused", providers });
+  const answers = await Promise.all([0, 1, 2].map((i) => ask(i, request)));
+  assert.deepEqual(answers.map((a) => a.model), WITNESSES.map((w) => w.model));
+  assert.equal(decide(answers, { status: "value", value: { total: 20 } }, "total"), "split");
+  for (const provider of providers) {
+    assert.equal(provider.calls, 1);
+    assert.equal(provider.requests[0]!.tools?.length ?? 0, 0);
+  }
+  await assert.rejects(ask(3, request), RangeError);
+});
