@@ -39,13 +39,13 @@ The library has 12 functions that we check, called in 15 ways. We look at each f
 
 That makes a map of 60 squares.
 
-**A round.** Four scout teams are called at the same time, each on its own square. A scout sees the function's code, its written rules, the latest 150 inputs suggested by all teams, and planted bugs that the existing tests missed. It suggests up to five inputs, each with a reason. Plain code drops any input that does not fit the function.
+**A round.** Four scout teams are called at the same time, each on its own square. A scout sees the function's code, its written rules, the latest 150 inputs suggested by all teams, and planted bugs that the existing tests missed. Each call also gets one **chaos move**: extreme sizes, two limits at once, values that contradict each other, values left out, or one step either side of an edge. It suggests up to five inputs, each with a reason. Plain code drops any input that does not fit the function, or that no written rule covers.
 
 **New or repeat.** Plain code describes each input by where it falls: below, at or above each known limit, whole pennies or not, and which options it uses. An input that falls in the same place as an earlier one is a repeat, and is not run.
 
 **Moving on.** After each successful call, plain code sends the team to the least explored square that no other team holds. Scouts do not choose, so they cannot all gather in one place. Our tests of this idea are in [swarm-comparison.md](swarm-comparison.md). It did not beat an ordinary swarm.
 
-**Order of work.** Cases from the four teams are taken in turns. After every four swarm cases comes one boundary case. When no swarm cases wait, a new round starts. So about four in five cases come from the swarm while it keeps finding new ones. Each case records whether it came from the swarm or the boundary rules, and which team, angle and reason. The report compares the two.
+**Order of work.** Cases from the four teams are taken in turns. Plain code first runs the real function on each waiting input, which is free, and moves results that look suspicious to the front. After every four swarm cases comes one boundary case. When no swarm cases wait, a new round starts. So about four in five cases come from the swarm while it keeps finding new ones. Each case records whether it came from the swarm or the boundary rules, and which team, angle and reason. The report compares the two.
 
 ## The steps of a case
 
@@ -72,7 +72,7 @@ A file is written under a temporary name and then renamed. A kill during writing
 
 ### What counts as an answer
 
-A witness must give the number of the excerpt it used and copy the words exactly. Plain code checks that those words are in that excerpt. If they are not, the answer becomes "not enough information".
+A witness must give the number of the excerpt it used and copy the words exactly. Plain code checks that those words are in one of the excerpts it was given. If they are not, the witness is asked once more. If the words are still not there, the answer becomes "not enough information".
 
 All three must agree. Two numbers agree when they are less than half a penny apart. If any witness lacks information, the case is a gap, even if the other two agree.
 
@@ -113,5 +113,5 @@ If not, the night does free work: it plants bugs in the second copy of the libra
 
 - **The log:** one JSON line per event, with the time. Lines are only added.
 - **The spending file:** one line per paid call.
-- **The report:** written by plain code from the saved files and the log. No AI writes it.
+- **The report:** plain code collects the facts from the saved files and the log. One Claude model with no tools puts them into plain words, and plain code checks its text. The tables and links always come from plain code.
 - **The page:** reads those files and cannot change them.
