@@ -25,7 +25,7 @@ When the night ends, one agent (`claude-opus-5-6`, no tools) writes the words of
 
 `src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` and the whole log as `log.jsonl` (left out if it breaks the rules below) to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
 
-The idea of showing agents as people in a town comes from [AI Town](https://github.com/a16z-infra/ai-town) (MIT); none of its code or pictures is used.
+The idea of showing agents as people in a town comes from [AI Town](https://github.com/a16z-infra/ai-town) (MIT), and so do the page's map, characters and fonts: see [`src/town/CREDITS.md`](../src/town/CREDITS.md).
 
 ## Your own project
 
@@ -75,6 +75,8 @@ Set `RASHOMON_GITHUB_TOKEN` to use a fine-grained token for the checked reposito
 
 ## Records
 
+- `night-1/`: **the 6-hour run**, 2026-12-23, 3:00 PM to 9:15 PM IST, unattended, with two deliberate kills. `log.jsonl`, `spend.jsonl` and `report.md` are copied unedited, and `SHA256SUMS` holds their checksums. Times in the log are UTC, so 3:00 PM IST is 09:30. The results are in the [README](../README.md#the-6-hour-run).
+- `rehearsal-3/`: the last rehearsal before it, 2026-12-23.
 - `rehearsal-1/`: the first 30-minute rehearsal, 2026-12-23, with three deliberate kills, on older code than the long run. `log.jsonl` is the timestamped log, `spend.jsonl` what each paid call cost, `report.md` the crew's own report. That version did not count what its 7 scout calls cost, so the spending shown is slightly low.
 - `rehearsal-2/`: the second rehearsal, 20 minutes, 2026-12-23, with four scout teams at once and two deliberate kills. Its case `6ad693c854bc` is filed as "no written rule" because of a fault of ours: the witnesses were not shown a section they needed. The library's answer there looks wrong; see the README.
 - `swarm-comparison-4/`: test 4, our second design against a plain swarm with a message board. `messages.jsonl` holds the board. There is no spending file: see the write-up.

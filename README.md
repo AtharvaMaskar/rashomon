@@ -15,9 +15,26 @@ In its first 30-minute rehearsal the swarm found a real bug in a published UK ta
 
 One more pound of income adds almost £2,500 of tax. A scout team suggested the case. Three witnesses, working from the official rules, each answered £2,474.33 for the first row. Tirion wrote a fix, and [the pull request](https://github.com/AtharvaMaskar/hmrc-income-tax/pull/5) waits for a person. The log is in [`runs/rehearsal-1`](runs/rehearsal-1).
 
-A second one came from the next rehearsal. The library charges an employee in National Insurance category Z £0 on a salary of £30,000; GOV.UK's table says 2% above the threshold, which is £348.32. Our plain boundary rules raised the case, but the crew filed it under "no written rule", because a fault of ours hid the needed rule from the witnesses. We found it by reading the cases, fixed the fault and asked again: all three witnesses then agreed.
+A second one came from the next rehearsal. The library charges an employee in National Insurance category Z £0 on a salary of £30,000; GOV.UK's table says 2% above the threshold, which is £348.32. Our plain boundary rules raised the case, but the crew filed it under "no written rule", because a fault of ours hid the needed rule from the witnesses. We found it by reading the cases, fixed the fault and asked again: all three witnesses then agreed. That second check ran outside the published logs.
 
-The 6-hour run and the demo video will be linked here.
+**See it:** [the Rashomon website](https://rashomon-site-production.up.railway.app). Its files are in [`site/`](site/).
+
+## The 6-hour run
+
+On 2026-12-23 the crew ran by itself from 3:00 PM to 9:15 PM IST, 6 hours 15 minutes, and nobody touched it. The [timestamped log](runs/night-1/log.jsonl) and its [morning report](runs/night-1/report.md) are unedited.
+
+| Result | Cases |
+|---|---|
+| A new test, merged after SonarQube passed it | 85 |
+| The written rules don't settle the answer | 32 |
+| A possible fix, waiting for a person | 3 |
+| Failed: no planted bug made the new test fail, so it was not used | 3 |
+| Skipped: an earlier run had already opened its pull request | 2 |
+| **Finished** | **125** |
+
+- **Pull the plug:** our watchdog killed the crew twice at random moments, and both landed in the middle of a merge. It was back in about 5 seconds each time and carried on from the same step.
+- **Budget:** it spent US$23.81 of its US$25. At 8:39 PM it had too little left to start another case safely, so it took no new ones and waited 36 minutes for the end. Earlier it also paused, about 75 minutes in all, to spread its money over the night. The log shows every pause.
+- **The possible fixes:** two are the same faulty line in Scottish income tax, found from two different cases. The third is a missing 2% rate in National Insurance. AI agents found them and no tax expert has confirmed them.
 
 ## The problem
 
@@ -53,10 +70,11 @@ More detail: [how it works](docs/how-it-works.md).
 
 | Who | Job | Sees the code? |
 |---|---|---|
-| 4 scout teams (Claude Sonnet 5.6) | Suggest up to 5 awkward inputs per call. Each call has one angle: money, time, people or order. | Yes |
+| 4 scout teams (Claude Sonnet 5.6) | Suggest up to 5 awkward inputs per call. Each call has one angle (money, time, people or order) and one chaos move, such as a size nobody planned for or two limits met at once. | Yes |
 | 3 witnesses (Claude Opus 5.6, Sonnet 5.6, Fable 5.2) | Say what the written rules require | **No** |
 | Tirion | Writes every test and every fix | Yes |
-| Plain code, no AI | Chooses where scouts look, adds boundary cases, compares, checks tests, opens and merges pull requests, writes the report | - |
+| Plain code, no AI | Chooses where scouts look, adds boundary cases, compares, checks tests, opens and merges pull requests, collects the report's facts and checks its wording | - |
+| 1 report writer (Claude Opus 5.6) | Puts those facts into plain words. It has no tools. If its text fails the checks, plain code writes the report. | No |
 
 There is no manager agent. Plain code passes the work along.
 
@@ -86,10 +104,13 @@ The morning report has these parts: **Done, Needs your approval, Needs your answ
 ## How it stays safe
 
 - **The code under test is boxed in.** When Rashomon runs a function, macOS's sandbox gives it no network, no environment variables, no way to write files or start programs, and no access to your home folder apart from what it needs to run. Tests that Tirion wrote also run without network or access to the rest of your home folder.
-- **Keys are kept back.** Rashomon removes the Claude and SonarQube keys from its environment before it starts any other program.
+- **Keys are kept back.** Rashomon removes the Claude, SonarQube and GitHub keys from its environment before it starts any other program.
 - **A test must earn its merge.** It must pass on the real code and fail when we plant a bug that changes this case's result. SonarQube must pass the exact commit. The project's own checks must pass; if none run, its whole test suite must pass here. The pull request must add that one test file and nothing else.
 - **Fixes wait for a person.** Before a fix is offered, its test must fail on the old code, pass on the new code, and the whole test suite must still pass.
-- **Spending has a limit.** The night also spreads the money over its hours. When it is ahead of that pace, it does free work: it plants bugs and records which ones your existing tests miss. Scouts are shown the missed bugs.
+- **The crew works to a budget.** We gave our 6-hour run US$25. Plain code enforces it, not a prompt:
+  - Every paid call, by Claude or Tirion, is written to a spending file, so the total survives a kill and restart.
+  - No new case starts unless at least US$1 is left, plus 50 cents kept for the morning report.
+  - The money is spread over the night. When the crew gets ahead of that pace, it does free work: it plants bugs and records which ones your existing tests miss, and scouts are shown those. When that is done too, it waits, and the log says `idle: waiting for budget`.
 - **One repository only.** Rashomon refuses to push or merge anywhere except the repository in the settings.
 
 The [limits](#known-limits) below say where these protections stop.
@@ -179,6 +200,8 @@ Rashomon refuses to publish unless that address ends in `@users.noreply.github.c
 | `surveyDir` | The second copy, used only for planted bugs. It must not be `target.dir`. |
 | `seed` | A whole number that sets the order of boundary cases |
 
+**To check a library of your own,** also give `functions` (what to call, and its inputs) and `documents` (your written rules, each a `file` or a shared `link`, such as a Google Doc that anyone with the link can read). There is an example in [`examples/shop`](examples/shop). `node src/connect.ts --run <name>` then clones the repository and fills in the paths and the commit.
+
 Paths are relative to the folder where you run the command. Git ignores the `.night` folder, which holds your settings and working files.
 
 **4. Run it**
@@ -195,7 +218,7 @@ In another terminal, open the page at <http://127.0.0.1:4173>:
 node src/page.ts --run my-night
 ```
 
-The page shows the map, the cases and the report. Only your own computer can open it. The report is also saved as `report.md` in `stateDir` when the night ends.
+The page shows the crew as a small town: scouts walk to the part of the code they are testing, witnesses think in separate mills, and Tirion carries each test to SonarQube's gate. Tabs hold the findings, the report and the log. The page runs only on your own computer. The report is also saved as `report.md` in `stateDir` when the night ends.
 
 To test recovery, let the watchdog kill the night at random moments, here every 5 to 15 minutes:
 
@@ -227,7 +250,7 @@ Three runs are a demonstration, not statistical proof. Full write-ups: [swarms](
 
 - **The witnesses can be wrong together.** All three are Claude models and may share mistakes.
 - **Bad rules give bad answers.** Witnesses know only the rules they are given. One source is the library's own README, which may contain the same mistake as its code.
-- **It checks one library today.** The functions, their limits and the rules for each are listed by hand in [`src/targets/hmrc.ts`](src/targets/hmrc.ts) and [`src/rule-library.ts`](src/rule-library.ts). Another library needs its own lists.
+- **It has only run a whole night on one library.** For that one, the functions, their limits and the rules are listed by hand in [`src/targets/hmrc.ts`](src/targets/hmrc.ts) and [`src/rule-library.ts`](src/rule-library.ts). Another library needs its own list of functions and its own rule documents in the settings. We have tried that only on a small example shop. Notion and Jira are not connected.
 - **Only calculation code.** It does not check code that uses a database, a network or another service.
 - **It runs on macOS only.**
 - **The sandbox hides your home folder, not the whole disk.** Files elsewhere stay readable, but nothing can be sent out.
@@ -238,16 +261,17 @@ Three runs are a demonstration, not statistical proof. Full write-ups: [swarms](
 
 ## Tools and AI we used
 
-- **Tirion 0.6.0** (with Claude Sonnet 5.6) wrote the program and its tests, from our specs. During the night, it also writes every test and fix.
+- **Tirion 0.6.0** (with Claude Sonnet 5.6) wrote most of the program and its tests, from our specs. During the night, it also writes every test and fix.
 - **Omega 1.9.0** (`@future-agi/omega-core`) runs the scouts, the witnesses and each case's workflow.
 - **SonarQube Cloud** checks this repository and every pull request the crew opens.
-- **Claude Code** did the research and planning, wrote the specs, reviewed the code, joined the separately built parts, made a few small edits, and wrote the documentation.
+- **Claude Code** did the research and planning, wrote the specs, reviewed the code, joined the separately built parts, wrote the page's town and pixel design, made small fixes, wrote the documentation, and made the demo video. Most commit messages say which of the two wrote the change.
 
 ## Credits and licences
 
 - Rashomon: [MIT](LICENSE).
 - [Omega](https://github.com/future-agi/omega) (Apache-2.0): the case workflow is adapted from cookbook recipe 39, crash-safe workflow, and the scout from recipe 07, structured extraction. Each file names its source.
 - [SavingTool/hmrc-income-tax](https://github.com/SavingTool/hmrc-income-tax) (MIT), copyright its authors: the library we check. Its README is among our rules.
+- [AI Town](https://github.com/a16z-infra/ai-town) (MIT, copyright a16z-infra): the page's map, characters, windmills and fonts. Its own sources are named in [`src/town/CREDITS.md`](src/town/CREDITS.md).
 - GOV.UK pages in [`rules/hmrc`](rules/hmrc/SOURCES.md): contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - Ideas only, no code copied: [Agent Management Science](https://agent-sciences.org/blog/ams/) (agents that settle too early on one idea), [Scaling Laws for Autoresearch Agents](https://nonlinearity.net/autoresearch-scaling/) and [Lachesis](https://p-b-p-b.github.io/blog/2026/lachesis-part-1/) (a clean test means something only if it can catch a planted bug).
 
