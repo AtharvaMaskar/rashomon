@@ -51,3 +51,19 @@ Raw data: [`runs/swarm-comparison-2`](../runs/swarm-comparison-2).
 - **Waiting for repeats is a poor way to notice a stuck agent.** Small variations look new. Counting how much of the whole map is untouched caught what counting repeats missed.
 
 The night run uses the second design, following the rule set before the test: the ordinary swarm reached 8% more regions, under the 10% that would have changed our choice. For checking a whole library, we also value that it visits every function.
+
+## Test 4: against a plain swarm with a message board
+
+(Test 3 is about the witnesses: [witness-comparison.md](witness-comparison.md).)
+
+**Why another test.** The "ordinary" swarm in tests 1 and 2 was given a map of functions and angles and a shared list of tried inputs. Those are parts of our own design. We chose this new opponent after losing twice, and it has less help than the last one. A win here would not undo tests 1 and 2, and all of them stay published.
+
+**Rules, fixed before running:**
+
+- **Plain:** three agents share one message board. After each call an agent writes a free message (what it thinks, what looks promising) and picks the function to look at next. It sees the board's latest 30 messages and the list of functions. It has no angles, no map and no list of tried inputs.
+- **Guided:** our second design, unchanged from test 2, run again.
+- Both: Claude Sonnet 5.6, 20 calls in each run, 3 runs, taking turns, the same three starting functions, the same code and rules shown for the current function.
+- **Better means:** fewer repeats, and at least as many different regions and functions, on average. This is the rule from test 2.
+- We also report the share of suggestions in the most used function.
+- The designs differ in several ways at once, so a difference cannot be put down to the message board alone.
+- Nothing is dropped, rerun or added after seeing results. Spending stops at 5 dollars.
