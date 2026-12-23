@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { scriptedModel } from "@future-agi/omega-core/testing";
 import { boundaryInputs } from "../src/boundaries.ts";
-import { buildScoutPrompt, checkSuggestion, createScout, type ScoutArgs } from "../src/scout.ts";
+import {
+  buildPlainPrompt,
+  buildScoutPrompt,
+  checkSuggestion,
+  createPlainScout,
+  createScout,
+  type ScoutArgs,
+} from "../src/scout.ts";
 import { HMRC } from "../src/targets/hmrc.ts";
 
 const target = HMRC.find((t) => t.id === "calculateIncomeTax:cumulative")!;
@@ -55,6 +63,42 @@ test("inputs tried by every team replace the team's own list", () => {
   assert.ok(prompt.includes("## Already tried by every team\nfrom anyone"));
   assert.ok(!prompt.includes("month 1"));
   assert.ok(buildScoutPrompt({ ...args, triedByAll: [] }).includes("## Already tried by every team\n(nothing yet)"));
+});
+
+test("the guided prompt is byte for byte the one test 2 used", () => {
+  const made = {
+    id: "f",
+    fn: "f",
+    signature: "f(input: { n: number }): number",
+    sourceFile: "f.ts",
+    field: "",
+    params: { n: { kind: "number" as const, limits: [1] } },
+    base: { n: 2 },
+  };
+  const prompts = (["money", "time", "people", "order"] as const).map((angle) =>
+    buildScoutPrompt({ target: made, angle, rules: "RULES", code: "CODE", tried: ["own"], triedByAll: ["a", "b"] }),
+  );
+  assert.equal(createHash("sha256").update(prompts.join("\0")).digest("hex"), "b4a6b6614efa22f9d35f2118a5c774429ae20f8cd818101b8e6f5b971bf899f4");
+});
+
+test("the plain prompt describes every function and keeps to neutral words", () => {
+  const prompt = buildPlainPrompt({ target, rules: "R", code: "C", ids: HMRC.map((t) => t.id), board: [] });
+  for (const t of HMRC) assert.match(prompt, new RegExp(`^${t.id}: \\S`, "m"), t.id);
+  assert.doesNotMatch(prompt, /repeat|region|basin|comparison|already tried|angle|agree|explore|\bstay/i);
+});
+
+test("a plain reply is checked like a guided one, and its message is cut to 600 characters", async () => {
+  const reply = {
+    suggestions: [...Array(6).fill({ input: target.base, reason: "r" })],
+    message: "m".repeat(700),
+    nextFunction: "nope",
+  };
+  const provider = scriptedModel({ id: "scripted", turns: [JSON.stringify(reply)] });
+  const suggest = createPlainScout({ providers: [provider], model: "scripted" });
+  const got = await suggest({ target, rules: "R", code: "C", ids: [target.id], board: [] });
+  assert.equal(got.suggestions.length, 5);
+  assert.equal(got.message.length, 600);
+  assert.equal(got.nextFunction, "nope");
 });
 
 test("next is passed on only with shared and only when it is on the known list", async () => {
