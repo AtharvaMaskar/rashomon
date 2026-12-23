@@ -15,7 +15,7 @@ import { tally, writeReport } from "./report.ts";
 import { hasRules, rulesFor, yearAndCountry } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
 import { runTarget } from "./run-target.ts";
-import { checkSuggestion, createScout, SCOUT_MODEL, UNKNOWN_USD, type ScoutArgs, type Suggestion } from "./scout.ts";
+import { CHAOS_MOVES, checkSuggestion, createScout, SCOUT_MODEL, UNKNOWN_USD, type ChaosMove, type ScoutArgs, type Suggestion } from "./scout.ts";
 import { createSpend, type Cost } from "./spend.ts";
 import { missedLines, newSurvey, restore, surveyStep, type SurveyState } from "./survey.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
@@ -63,12 +63,14 @@ export type NightDeps = {
 };
 
 /** Where a case came from. `why` is the scout's own reason. */
-export type CaseSource = { source: "swarm" | "boundary"; team?: string; angle?: Angle; why?: string };
+export type CaseSource = { source: "swarm" | "boundary"; team?: string; angle?: Angle; move?: ChaosMove["id"]; why?: string };
 type Work = { targetId: string; input: Json; origin: CaseSource };
 export type NightState = {
   startedAt: number;
   finishedAt?: number;
   map: MapState;
+  /** Swarm rounds done, which turns the chaos moves; older state files have none. */
+  rounds?: number;
   /** Swarm cases started since the last boundary case. */
   swarmSinceBoundary: number;
   /** The last round left nothing waiting: one boundary case goes before the next. */
@@ -442,9 +444,11 @@ export async function runNight(
 
   /** The four teams ask at the same time; their answers are then applied in team order, so arrival order does not matter. */
   async function swarmRound(): Promise<void> {
-    const squares = TEAMS.map((team) => {
+    const round = state.rounds ?? 0;
+    const squares = TEAMS.map((team, i) => {
       const { targetId, angle } = state.map.teams[team]!;
-      return { team, targetId, angle };
+      // more moves than teams, so no two teams have the same one
+      return { team, targetId, angle, chaos: CHAOS_MOVES[(round + i) % CHAOS_MOVES.length]! };
     });
     note("swarm round", {
       teams: Object.fromEntries(squares.map(({ team, targetId, angle }) => [team, { targetId, angle }])),
@@ -452,7 +456,7 @@ export async function runNight(
     const triedByAll = [...state.triedByAll];
     const calls = await Promise.all(
       squares.map(async (square) => {
-        const { team, targetId, angle } = square;
+        const { team, targetId, angle, chaos } = square;
         const began = new Date(deps.now()).toISOString();
         const times = () => ({ began, ended: new Date(deps.now()).toISOString() });
         try {
@@ -469,6 +473,7 @@ export async function runNight(
           const suggestions = await askScout({
             target: t,
             angle,
+            chaos,
             rules,
             code,
             tried: [],
@@ -502,12 +507,13 @@ export async function runNight(
     const found: Work[][] = [];
     for (const call of calls) {
       const { team, targetId, angle, began, ended } = call;
+      const move = call.chaos.id;
       if ("failed" in call) {
-        note("scout", { team, targetId, angle, failed: true, began, ended });
+        note("scout", { team, targetId, angle, move, failed: true, began, ended });
         continue;
       }
       const { t, valid } = call;
-      note("scout", { team, targetId, angle, suggestions: valid.length, began, ended });
+      note("scout", { team, targetId, angle, move, suggestions: valid.length, began, ended });
       const mine: Work[] = [];
       found.push(mine);
       const usable = valid.filter(({ input }) => held(team, t, input, (state.unheld ??= {})));
@@ -519,7 +525,7 @@ export async function runNight(
         state.map = result.state;
         if (suggestion !== null) {
           const { input, why } = suggestion;
-          const origin: CaseSource = { source: "swarm", team, angle, ...(why ? { why } : {}) };
+          const origin: CaseSource = { source: "swarm", team, angle, move, ...(why ? { why } : {}) };
           if (result.isNew) mine.push({ targetId, input, origin });
           else note("repeat", { team, targetId, key });
           state.triedByAll = [...state.triedByAll, `${targetId} ${JSON.stringify(input)}`].slice(-MAX_TRIED);
@@ -549,6 +555,7 @@ export async function runNight(
     }
     state.queue.push(...(await suspiciousFirst(turns)));
     state.dryRound = !state.queue.length;
+    state.rounds = round + 1;
     persist();
 
     // nothing to run at all, or every call failed: wait, so that rounds do not spin

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { scriptedModel } from "@future-agi/omega-core/testing";
+import { functionModel, scriptedModel } from "@future-agi/omega-core/testing";
 import { boundaryInputs } from "../src/boundaries.ts";
 import {
   buildPlainPrompt,
   buildScoutPrompt,
+  CHAOS_MOVES,
   checkSuggestion,
   createPlainScout,
   createScout,
@@ -79,6 +80,34 @@ test("the guided prompt is byte for byte the one test 2 used", () => {
     buildScoutPrompt({ target: made, angle, rules: "RULES", code: "CODE", tried: ["own"], triedByAll: ["a", "b"] }),
   );
   assert.equal(createHash("sha256").update(prompts.join("\0")).digest("hex"), "b4a6b6614efa22f9d35f2118a5c774429ae20f8cd818101b8e6f5b971bf899f4");
+});
+
+test("there are five chaos moves, and each prompt asks for its own", () => {
+  assert.deepEqual(CHAOS_MOVES.map((m) => m.id), ["extreme", "collision", "contradiction", "missing", "edge-jump"]);
+  for (const chaos of CHAOS_MOVES) {
+    const prompt = buildScoutPrompt({ ...args, chaos });
+    for (const text of ["Your angle is time", chaos.name, chaos.instruction, "At least four of the five", "do settle the answer", "At most one", "name the rule"]) {
+      assert.ok(prompt.includes(text), text);
+    }
+    assert.doesNotMatch(prompt, /nobody wrote|there is a bug|planted/i);
+  }
+});
+
+test("only a chaos call changes the agent's instructions", async () => {
+  let sent = "";
+  const provider = functionModel({
+    id: "scripted",
+    respond: (request) => {
+      sent = JSON.stringify(request);
+      return JSON.stringify({ suggestions: [] });
+    },
+  });
+  const suggest = createScout({ providers: [provider], model: "scripted" });
+  await suggest(args);
+  assert.ok(sent.includes("You look for inputs where a calculation may rest on a decision that no written rule makes."));
+  await suggest({ ...args, chaos: CHAOS_MOVES[0] });
+  assert.ok(!sent.includes("no written rule makes"));
+  assert.ok(sent.includes("may not do what its written rules say"));
 });
 
 test("the plain prompt describes every function and keeps to neutral words", () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { functionModel, scriptedModel } from "@future-agi/omega-core/testing";
-import { createScout } from "../src/scout.ts";
+import { CHAOS_MOVES, createScout } from "../src/scout.ts";
 import { parseConfig, readLog, runNight, type NightDeps } from "../src/night.ts";
 import { createSpend, type Cost } from "../src/spend.ts";
 import { newSurvey } from "../src/survey.ts";
@@ -532,18 +532,60 @@ test("each case keeps where it came from across a restart, and the report sets t
     ...deps,
     runCase: async (args) => ({ ...(await deps.runCase(args)), outcome: "match" }),
   });
-  const origin = { source: "swarm", team: "team-1", angle: "money", why: "why this" };
+  const origin = { source: "swarm", team: "team-1", angle: "money", move: "extreme", why: "why this" };
   const first = state.results[0]!;
   assert.deepEqual(first.origin, origin);
   assert.deepEqual(JSON.parse(readFileSync(join(root, "state/cases", first.id, "source.json"), "utf8")), origin);
   const line = events("case finished").findLast((e) => e.caseId === first.id)!;
-  assert.deepEqual({ source: line.source, team: line.team, angle: line.angle, why: line.why }, origin);
+  assert.deepEqual({ source: line.source, team: line.team, angle: line.angle, move: line.move, why: line.why }, origin);
   const boundary = state.results.find((r) => r.origin.source === "boundary")!;
   assert.deepEqual(boundary.origin, { source: "boundary" });
   const count = (source: string) => state.results.filter((r) => r.origin.source === source).length;
   assert.ok(report().includes(`| cases | ${count("swarm")} | ${count("boundary")} |`), report());
   const progress = JSON.parse(readFileSync(join(root, "state/progress.json"), "utf8"));
   assert.equal(progress.bySource.boundary.cases, count("boundary"));
+});
+
+test("each round turns the chaos moves, no two teams share one, and a restart goes on from there", async (t) => {
+  const { root, events } = setup(t);
+  const stateFile = join(root, "state/night.json");
+  const asked: string[] = [];
+  const night = async () => {
+    const { deps } = fakeDeps({
+      scout: async ({ chaos }) => {
+        asked.push(chaos!.id);
+        return [];
+      },
+    });
+    // every round finds nothing, so a 10-minute boundary case follows each one
+    await runNight(makeConfig(root, { hours: 0.3 }), deps);
+  };
+  await night();
+  const before = readState(root).rounds;
+  assert.ok(before >= 2);
+  // a later start, with the night's hours not yet used up
+  writeFileSync(stateFile, JSON.stringify({ ...readState(root), startedAt: 1_000_000 }));
+  await night();
+  assert.ok(readState(root).rounds > before);
+
+  const ids = CHAOS_MOVES.map((m) => m.id);
+  const logged = events("scout").map((e) => e.move);
+  assert.deepEqual(logged, asked);
+  for (let round = 0; round * 4 < logged.length; round++) {
+    const moves = logged.slice(round * 4, round * 4 + 4);
+    assert.deepEqual(moves, [0, 1, 2, 3].map((team) => ids[(round + team) % 5]), `round ${round}`);
+    assert.equal(new Set(moves).size, 4);
+  }
+});
+
+test("a state file without a round count still loads", async (t) => {
+  const { root, events } = setup(t);
+  await runNight(makeConfig(root, { hours: 0.05 }), fakeDeps().deps);
+  const { rounds, ...old } = readState(root);
+  writeFileSync(join(root, "state/night.json"), JSON.stringify({ ...old, startedAt: 1_000_000 }));
+  const count = events("scout").length;
+  await runNight(makeConfig(root, { hours: 0.05 }), fakeDeps().deps);
+  assert.equal(events("scout")[count]!.move, "extreme");
 });
 
 test("functions changed today come first: the first squares and the boundary order", async (t) => {
