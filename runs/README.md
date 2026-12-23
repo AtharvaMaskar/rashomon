@@ -75,6 +75,8 @@ Set `RASHOMON_GITHUB_TOKEN` to use a fine-grained token for the checked reposito
 
 ## Records
 
+- `night-1/`: **the 6-hour run**, 2026-12-23, 3:00 PM to 9:15 PM IST, unattended, with two deliberate kills. `log.jsonl`, `spend.jsonl` and `report.md` are copied unedited, and `SHA256SUMS` holds their checksums. Times in the log are UTC, so 3:00 PM IST is 09:30. The results are in the [README](../README.md#the-6-hour-run).
+- `rehearsal-3/`: the last rehearsal before it, 2026-12-23.
 - `rehearsal-1/`: the first 30-minute rehearsal, 2026-12-23, with three deliberate kills, on older code than the long run. `log.jsonl` is the timestamped log, `spend.jsonl` what each paid call cost, `report.md` the crew's own report. That version did not count what its 7 scout calls cost, so the spending shown is slightly low.
 - `rehearsal-2/`: the second rehearsal, 20 minutes, 2026-12-23, with four scout teams at once and two deliberate kills. Its case `6ad693c854bc` is filed as "no written rule" because of a fault of ours: the witnesses were not shown a section they needed. The library's answer there looks wrong; see the README.
 - `swarm-comparison-4/`: test 4, our second design against a plain swarm with a message board. `messages.jsonl` holds the board. There is no spending file: see the write-up.

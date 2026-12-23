@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rashomon: AI agents that check your business rules overnight</title>
+<meta name="description" content="Now that AI writes so much code, it makes decisions nobody made. Rashomon is a team of AI agents that checks your code's business rules overnight.">
+<meta name="theme-color" content="#0F1729">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%232b1a0e' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23FFC23D' d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z'/%3E%3C/svg%3E">
+<link rel="preload" href="upheaval_pro.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="vcr_osd_mono.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face{font-family:Upheaval;src:url(upheaval_pro.ttf);font-display:swap}
+@font-face{font-family:VCR;src:url(vcr_osd_mono.ttf);font-display:swap}
+:root{--night:#0F1729;--night2:#141f3a;--cream:#E8E0CC;--amber:#FFC23D;--wood:#8a5a33;--dark:#2b1a0e;--parch:#F3E6C4;--rust:#8f3410;
+  --m:clamp(20px,4vw,64px);--gap:clamp(88px,11vw,168px);--text:clamp(18px,1.45vw,21px);--h2:clamp(29px,5vw,76px);--mid:clamp(22px,2.2vw,32px)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--night);color:var(--cream);font:var(--text)/1.5 VCR,sans-serif;overflow-x:hidden}
+h1,h2,h3{font-family:Upheaval,VCR,sans-serif;font-weight:400;line-height:1}
+h2{font-size:var(--h2)}
+h3{font-size:var(--mid);line-height:1.1}
+a{color:inherit;text-underline-offset:5px;text-decoration-thickness:2px}
+a:hover{color:var(--amber)}
+:focus-visible{outline:4px solid var(--amber);outline-offset:4px}
+img,canvas{display:block;max-width:100%}
+ul,ol{list-style:none}
+.wrap{padding-inline:var(--m);max-width:1560px;margin-inline:auto}
+.px{image-rendering:pixelated}
+.frame{border:8px solid var(--dark);outline:8px solid var(--wood);margin:8px}
+.parch{background:var(--parch);color:var(--dark)}
+.parch h2,.parch h3{color:var(--rust)}
+.parch :focus-visible,.pound :focus-visible{outline-color:var(--dark)}
+.btn{display:inline-block;background:var(--amber);color:var(--dark);font:inherit;font-size:clamp(19px,1.6vw,23px);line-height:1.2;text-decoration:none;padding:18px 26px;border:0;border-bottom:6px solid var(--wood);cursor:pointer;transition:transform .12s,background .12s}
+.btn:hover{background:#ffd573;color:var(--dark);transform:translateY(-3px)}
+.btn:active{transform:translateY(4px)}
+/* a character: --c column, --r row on the sheet, --s whole-number scale */
+.who{display:block;width:calc(32px*var(--s));height:calc(32px*var(--s));background:url(folk.png) calc((var(--c)*96px + 32px)*var(--s)*-1) calc(var(--r)*128px*var(--s)*-1)/calc(480px*var(--s)) calc(256px*var(--s)) no-repeat;image-rendering:pixelated}
+
+nav{position:relative;z-index:2;display:flex;align-items:center;gap:36px;padding-block:16px}
+nav b{font:400 clamp(28px,2.6vw,38px)/1 Upheaval,sans-serif;color:var(--amber);margin-right:auto}
+nav a{padding-block:10px}
+@media(max-width:820px){nav a:not(:last-child){display:none}}
+
+.hero{position:relative;min-height:min(100svh,1000px);display:flex;flex-direction:column;overflow:hidden}
+#street{position:absolute;left:0;bottom:0;max-width:none}
+.hero .wrap{position:relative;width:100%}
+.hero .say{padding-top:clamp(20px,3.5vh,48px);padding-bottom:300px}
+h1 span{display:block;font:clamp(15px,min(4.6vw,2vw + 14px),46px)/1.2 VCR,sans-serif;margin-bottom:.45em}
+h1{font-size:clamp(33px,8.1vw,128px);line-height:.84;color:var(--amber)}
+h1 span{color:var(--cream)}
+.hero p{font-size:var(--mid);line-height:1.35;max-width:46ch;margin:clamp(20px,2.4vw,34px) 0}
+.acts{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:center}
+
+/* ask */
+.ask h2{font-size:clamp(29px,3.7vw,57px)}
+.ask{position:relative;padding-block:clamp(64px,7vw,112px);isolation:isolate}
+.ask:before,.ask:after{content:"";position:absolute;inset:0;z-index:-2;background:url(map.png) 62% 74%/2560px 1664px;image-rendering:pixelated}
+.ask:after{z-index:-1;background:rgba(10,15,40,.66)}
+.ask .wrap{display:grid;grid-template-columns:7fr 6fr;gap:clamp(32px,4vw,64px);align-items:start}
+.ask .lead{font-size:var(--mid);line-height:1.35;margin-top:20px;max-width:34ch}
+.bubble{position:relative;background:#fdf8ea;color:var(--dark);border:8px solid var(--night);padding:26px 28px;margin-top:28px;font-size:clamp(25px,2.8vw,42px);line-height:1.2;min-height:calc(3.6em + 68px);display:grid;align-items:center}
+.bubble:after{content:"";position:absolute;top:100%;left:calc(12.5% - 14px + var(--at,0)*25%);width:28px;height:28px;background:#fdf8ea;border:8px solid var(--night);border-top:0}
+.scouts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:30px}
+.scouts button{background:none;border:0;color:var(--cream);font:inherit;font-size:clamp(16px,1.35vw,19px);line-height:1.2;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 4px 12px}
+.scouts .who{--s:3;transition:transform .15s}
+.scouts button:hover .who{transform:translateY(-6px)}
+.scouts [aria-pressed=true]{color:var(--amber)}
+.hop .who{animation:hop .5s steps(5) 1}
+@keyframes hop{40%{transform:translateY(-24px)}}
+.ask .btn{margin-top:22px}
+.verdict{padding:clamp(22px,2.6vw,40px)}
+.verdict li{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;padding-block:12px;font-size:clamp(19px,1.7vw,24px)}
+.verdict li b{font-weight:400;font-size:clamp(23px,2.5vw,36px);color:var(--rust);text-align:right}
+.win{display:block;width:44px;height:52px;background:var(--amber);border:6px solid var(--dark);position:relative}
+.win:before{content:"";position:absolute;left:calc(50% - 2px);width:4px;height:100%;background:var(--dark)}
+.win:after{content:"";position:absolute;top:calc(50% - 2px);height:4px;width:100%;background:var(--dark)}
+.dark .win,.wait .win{background:#3b4c7c}
+.verdict li b,.out{transition:opacity .25s}
+.wait b,.out.wait{opacity:0}
+.code{background:#e5d3a4;margin-inline:-14px;padding-inline:14px}
+.out{margin-top:22px;font-size:clamp(19px,1.7vw,24px);line-height:1.4;min-height:7em}
+.out strong{display:block;font:400 var(--mid)/1.15 Upheaval,sans-serif;color:var(--rust);margin-bottom:8px}
+
+section{scroll-margin-top:20px}
+.sec{padding-top:var(--gap)}
+/* rooms */
+.rooms{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,64px);margin-top:clamp(36px,5vw,72px)}
+.room{position:relative;height:clamp(250px,27vw,400px);background:var(--amber);border:16px solid var(--dark);outline:8px solid var(--wood);margin:8px;overflow:hidden}
+.room .who{--s:8;position:absolute;left:50%;bottom:-8px;margin-left:-128px}
+.room:before,.room:after{content:"";position:absolute;z-index:1;background:var(--dark)}
+.room:before{left:0;right:0;top:27%;height:10px}
+.room:after{top:0;height:27%;left:calc(50% - 5px);width:10px}
+.rooms p{margin-top:26px;font-size:var(--mid);line-height:1.3}
+.film{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,64px);margin-top:clamp(40px,5vw,72px)}
+
+/* outcomes */
+.outs{display:grid;grid-template-columns:5fr 7fr;gap:clamp(36px,5vw,88px);margin-top:clamp(36px,4.5vw,64px)}
+.outs h3{color:var(--amber);margin-bottom:12px}
+.outs li+li{margin-top:40px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;align-content:start}
+.shots figure:first-child{grid-column:1/-1}
+.shots img{width:calc(100% - 16px);height:auto}
+.shots .crop{aspect-ratio:3/2;object-fit:cover;object-position:0 0}
+figcaption{margin:14px 8px 0;font-size:18px;line-height:1.35}
+
+/* findings */
+.pound{background:var(--amber);color:var(--dark);margin-top:var(--gap);padding-block:clamp(64px,7vw,112px)}
+.pound a:hover{color:var(--rust)}
+.steps{display:grid;grid-template-columns:4fr 8fr;gap:24px;margin-top:clamp(36px,4.5vw,64px);align-items:end}
+.steps p{font-size:var(--mid);line-height:1.3}
+.steps b{display:block;font:400 clamp(60px,12.4vw,196px)/.9 Upheaval,sans-serif;margin-top:12px;white-space:nowrap}
+.pound .note{max-width:74ch;margin-top:36px;font-size:var(--mid);line-height:1.35}
+.ni{padding-block:clamp(64px,7vw,112px)}
+.ni h2{font-family:VCR,sans-serif}
+.ni .wrap{display:grid;grid-template-columns:7fr 5fr;gap:clamp(28px,5vw,88px)}
+.ni dl{display:grid;gap:14px;font-size:var(--mid);align-content:start}
+.ni dl div{display:flex;justify-content:space-between;align-items:baseline;gap:20px;background:#e5d3a4;padding:18px 20px}
+.ni dd{font-size:clamp(28px,3.2vw,46px);color:var(--rust)}
+.ni p{font-size:var(--mid);line-height:1.35;margin-top:26px;max-width:36ch}
+
+/* report */
+.rep{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,2.5vw,40px);margin-top:clamp(32px,4vw,56px)}
+.rep img{width:calc(100% - 16px);height:auto;aspect-ratio:1315/865;object-fit:cover;object-position:0 0}
+.intro{font-size:var(--mid);line-height:1.35;max-width:52ch;margin-top:22px}
+
+/* plug */
+.plug{position:relative;margin-top:var(--gap);background:#0a1020}
+#camp{width:100%;height:clamp(400px,46vw,640px);object-fit:cover}
+.plug .txt{padding-block:clamp(48px,5vw,80px);display:grid;grid-template-columns:7fr 5fr;gap:24px clamp(28px,5vw,88px)}
+.plug .txt p{font-size:var(--mid);line-height:1.35}
+
+/* benchmark */
+.bench{display:grid;grid-template-columns:7fr 5fr;gap:clamp(24px,2.5vw,40px);margin-top:clamp(36px,4.5vw,64px)}
+.bench>div{padding:clamp(20px,2.8vw,44px)}
+.bench h3+p{margin-top:8px}
+.bench h4{font-weight:400;font-size:var(--mid);line-height:1.2;margin:34px 0 10px}
+.bar{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:end;margin-top:14px}
+.bar b{font-weight:400;font-size:clamp(25px,2.6vw,38px);line-height:1}
+.bar i{grid-column:1/-1;height:26px;background:#e0cd9f;display:block}
+.bar i:before{content:"";display:block;height:100%;width:calc(var(--v)*1%);background:#7d6a55}
+.us b{color:var(--rust)}.us i:before{background:#d9641e}
+.bench .honest{margin-top:34px;background:#e5d3a4;padding:18px 20px}
+
+.night dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px;margin-top:48px}
+.night div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.night dd{font-size:clamp(64px,8vw,120px);line-height:1;color:var(--amber)}
+[hidden]{display:none!important}
+
+footer{margin-top:var(--gap);background:var(--night2);padding-block:clamp(56px,6vw,96px) 48px}
+.mark{display:grid;grid-template-columns:repeat(8,1fr);gap:clamp(4px,.8vw,12px);align-items:end;margin-top:clamp(44px,5vw,80px)}
+.mark span{background:var(--amber);color:var(--dark);border:clamp(3px,.6vw,10px) solid var(--dark);font:400 clamp(34px,10vw,158px)/1 Upheaval,sans-serif;display:grid;place-items:end center;height:calc(var(--h)*1.9vw + 40px);max-height:calc(var(--h)*30px + 40px);overflow:hidden}
+.mark .off{background:#25345e;color:var(--cream)}
+.end{display:grid;grid-template-columns:7fr 5fr;gap:32px clamp(28px,5vw,88px);align-items:start}
+.end li+li{margin-top:12px}
+.small{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:16px clamp(28px,5vw,88px);font-size:18px}
+
+@media(max-width:820px){
+  .ask .wrap,.outs,.ni .wrap,.rep,.plug .txt,.bench,.end,.small,.film,.steps{grid-template-columns:minmax(0,1fr)}
+  .scouts .who{--s:2}
+  .shots{grid-template-columns:minmax(0,1fr)}
+  .rooms{grid-template-columns:minmax(0,1fr);gap:28px}
+  .rooms li{display:grid;grid-template-columns:148px 1fr;gap:20px;align-items:center}
+  .rooms p{margin:0}
+  .room{height:150px;border-width:8px}.room .who{--s:4;margin-left:-64px;bottom:-4px}
+  .room:before{height:6px}.room:after{width:6px;left:calc(50% - 3px)}
+  .hero .say{padding-bottom:330px}
+}
+.js [data-r]{opacity:0;transform:translateY(26px);transition:opacity .55s,transform .55s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*80ms)}
+.js [data-r].in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.js [data-r]{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <canvas id="street" class="px" aria-hidden="true"></canvas>
+  <nav class="wrap" aria-label="Main">
+    <b>Rashomon</b>
+    <a href="#how">How it works</a>
+    <a href="#found">What it found</a>
+    <a href="#test">Our swarm test</a>
+    <a href="https://github.com/AtharvaMaskar/rashomon">GitHub</a>
+  </nav>
+  <div class="wrap say">
+    <h1><span>Now that AI writes so much code,</span> it makes decisions nobody made.</h1>
+    <p>Rashomon is a team of AI agents that checks your code's business rules overnight.</p>
+    <div class="acts">
+      <a class="btn" href="https://github.com/AtharvaMaskar/rashomon">See the code on GitHub</a>
+      <a class="btn" id="video" hidden>Watch the demo</a>
+      <a id="live" hidden>Replay the night</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="ask" id="ask" aria-labelledby="ask-h">
+  <div class="wrap">
+    <div>
+      <h2 id="ask-h" data-r>Ask our chaos monkey</h2>
+      <p class="lead" data-r style="--i:1">Four scouts ask strange questions. These are real ones, about a published UK tax library.</p>
+      <p class="bubble" id="q" aria-live="polite">What if you earn minus £25,000.50?</p>
+      <div class="scouts" id="scouts">
+        <button aria-pressed="true"><span class="who" style="--c:0;--r:0"></span>Minus pay</button>
+        <button aria-pressed="false"><span class="who" style="--c:0;--r:1"></span>A sliver left</button>
+        <button aria-pressed="false"><span class="who" style="--c:1;--r:1"></span>Overpaid</button>
+        <button aria-pressed="false"><span class="who" style="--c:4;--r:0"></span>Too rich</button>
+      </div>
+      <button class="btn" id="next">Ask another strange question</button>
+    </div>
+    <div class="frame parch verdict" id="verdict" data-r style="--i:2">
+      <h3 id="what">Their tax-free allowance</h3>
+      <ul>
+        <li><span class="win"></span>Witness 1<b>£12,570</b></li>
+        <li><span class="win"></span>Witness 2<b>£12,570</b></li>
+        <li><span class="win"></span>Witness 3<b>£12,570</b></li>
+        <li class="code"><span class="win"></span>The code<b>£12,570</b></li>
+      </ul>
+      <p class="out" id="out"><strong>They agree. Test merged.</strong><span>Even with a negative income, you keep the full allowance.</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec wrap" id="how">
+  <h2 data-r>Three witnesses, three closed rooms</h2>
+  <ul class="rooms">
+    <li data-r><div class="room"><span class="who" style="--c:1;--r:0"></span></div><p>They read the written rules.</p></li>
+    <li data-r style="--i:1"><div class="room"><span class="who" style="--c:2;--r:0"></span></div><p>They never see the code.</p></li>
+    <li data-r style="--i:2"><div class="room"><span class="who" style="--c:3;--r:1"></span></div><p>They never see each other.</p></li>
+  </ul>
+  <div class="film">
+    <p class="intro" data-r>Each witness says what the written rules require. Plain code then compares their answers with what your code really does.</p>
+    <p class="intro" data-r style="--i:1">The name comes from the film in which several witnesses tell different stories of one event.</p>
+  </div>
+</section>
+
+<section class="sec wrap">
+  <h2 data-r>Agreement is a clue, not proof</h2>
+  <div class="outs">
+    <ul>
+      <li data-r><h3>They agree with the code</h3><p>Tirion, a coding agent, writes a test. It merges only after SonarQube passes it.</p></li>
+      <li data-r><h3>They agree the code is wrong</h3><p>Tirion writes a possible fix. It waits for a person.</p></li>
+      <li data-r><h3>The rules don't say</h3><p>The question goes in the morning report, so someone can settle it.</p></li>
+      <li data-r><p class="intro">Whatever they say, a person decides.</p></li>
+    </ul>
+    <div class="shots">
+      <figure data-r><img class="frame" src="c-test.png" width="1594" height="662" loading="lazy" alt="A short test file. It quotes the rounding rule and expects an income of £125,139.999 in 2025/26 to leave an allowance of £1."><figcaption>A real test Tirion wrote, with the rule it rests on.</figcaption></figure>
+      <figure data-r style="--i:1"><img class="frame crop" src="c-pr.png" width="1614" height="660" loading="lazy" alt="Pull request 15 on GitHub, marked as merged."><figcaption>Its pull request, merged.</figcaption></figure>
+      <figure data-r style="--i:2"><img class="frame crop" src="c-sonar.png" width="1660" height="560" loading="lazy" alt="SonarQube's page for the same pull request: quality gate passed."><figcaption>SonarQube's pass for it.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="pound" id="found">
+  <div class="wrap">
+    <h2 data-r>One more pound costs almost £2,500</h2>
+    <div class="steps">
+      <p data-r>Earn £12,570, and the library says you pay<b>£0</b></p>
+      <p data-r style="--i:1">Earn £12,571, and it says you pay<b>£2,474.53</b></p>
+    </div>
+    <p class="note" data-r>This is income tax in Scotland, for someone with no tax-free allowance. For the first income, all three witnesses said £2,474.33. It is a possible bug, and it is waiting for a person.</p>
+  </div>
+</section>
+<section class="parch ni">
+  <div class="wrap">
+    <div>
+      <h2 data-r>£194.64 or £948.48?</h2>
+      <p data-r style="--i:1">National Insurance for one worker in category J, paid £60,000 in 2023/24, using the rates on 5 January 2024.</p>
+      <p data-r style="--i:2">This is a possible bug too, and it is also waiting for a person.</p>
+    </div>
+    <dl>
+      <div data-r><dt>The library</dt><dd>£194.64</dd></div>
+      <div data-r style="--i:1"><dt>Witness 1</dt><dd>£948.48</dd></div>
+      <div data-r style="--i:2"><dt>Witness 2</dt><dd>£948.48</dd></div>
+      <div data-r style="--i:3"><dt>Witness 3</dt><dd>£948.48</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec wrap night" id="night" hidden>
+  <h2>The 6-hour night</h2>
+  <dl></dl>
+  <p class="intro" style="margin-top:56px">We gave it $25 and left it alone. It spent $23.81. When it could not safely afford another case, it stopped and waited. <a href="https://github.com/AtharvaMaskar/rashomon/blob/main/runs/night-1/log.jsonl">Read the full log</a></p>
+</section>
+
+<section class="sec wrap">
+  <h2 data-r>In the morning, one report</h2>
+  <p class="intro" data-r style="--i:1">It says what was done, what needs your approval, what needs your answer and what went wrong.</p>
+  <div class="rep">
+    <figure data-r><img class="frame" src="town.jpg" width="1315" height="864" loading="lazy" alt="The crew shown as a pixel town at night: scouts at signposts, three witnesses by their windmills, a detective, Tirion's workshop and SonarQube's gate."><figcaption>Watch the crew as a small town. This is a replay of the real 6-hour run. <a href="town.jpg">Open it full size</a></figcaption></figure>
+    <figure data-r style="--i:1"><img class="frame" src="report.jpg" width="1334" height="1650" loading="lazy" alt="The top of that run's morning report. The crew checked 125 cases and added 85 new tests."><figcaption>The report from the same run. <a href="report.jpg">Open it full size</a></figcaption></figure>
+  </div>
+</section>
+
+<section class="plug">
+  <canvas id="camp" class="px" role="img" aria-label="The crew around a campfire. The scene goes dark, then the crew comes back to the same places."></canvas>
+  <div class="wrap txt">
+    <h2 data-r>We pull the plug on purpose</h2>
+    <p data-r style="--i:1">We kill the crew at random moments. It restarts in about 6 seconds and carries on from the same step.</p>
+  </div>
+</section>
+
+<section class="sec wrap" id="test">
+  <h2 data-r>Agents that gossip repeat themselves</h2>
+  <p class="intro" data-r style="--i:1">So our scouts each search a different place, instead of reading each other's messages.</p>
+  <div class="bench">
+    <div class="frame parch" data-r>
+      <h3>Our own test</h3>
+      <p>Average of 3 runs for each design.</p>
+      <h4>Repeated ideas</h4>
+      <div class="bar"><span>Reading each other</span><b>18.6%</b><i style="--v:18.6"></i></div>
+      <div class="bar us"><span>Rashomon</span><b>3.5%</b><i style="--v:3.5"></i></div>
+      <h4>Different kinds of case</h4>
+      <div class="bar"><span>Reading each other</span><b>76</b><i style="--v:76"></i></div>
+      <div class="bar us"><span>Rashomon</span><b>84</b><i style="--v:84"></i></div>
+      <h4>Parts of the code reached</h4>
+      <div class="bar"><span>Reading each other</span><b>11 of 15</b><i style="--v:73.3"></i></div>
+      <div class="bar us"><span>Rashomon</span><b>15 of 15</b><i style="--v:100"></i></div>
+      <p class="honest">To be fair: a simple swarm given our map and list found 90 kinds, more than Rashomon did.</p>
+    </div>
+    <div class="frame parch" data-r style="--i:1">
+      <h3>Agent Sciences' results</h3>
+      <p>Their published research, not ours.</p>
+      <h4>Pairs giving the same wrong answer</h4>
+      <div class="bar"><span>Reading each other</span><b>33%</b><i style="--v:33"></i></div>
+      <div class="bar us"><span>Working alone</span><b>11%</b><i style="--v:11"></i></div>
+      <h4>Hardest research maths solved</h4>
+      <div class="bar"><span>Working alone</span><b>35%</b><i style="--v:35"></i></div>
+      <div class="bar us"><span>Managed swarm</span><b>78%</b><i style="--v:78"></i></div>
+      <p class="honest"><a href="https://agent-sciences.org/blog/ams/">Read their article</a></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="end">
+      <div>
+        <h2 data-r>You make the decision</h2>
+        <p class="intro" data-r style="--i:1">Built with Tirion, run on Omega and checked by SonarQube, for the Night Shift hackathon, December 2026.</p>
+      </div>
+      <ul data-r style="--i:2">
+        <li><a class="btn" href="https://github.com/AtharvaMaskar/rashomon">See the code on GitHub</a></li>
+        <li><a href="https://sonarcloud.io/project/overview?id=AtharvaMaskar_rashomon">Our SonarQube project</a></li>
+        <li><a href="https://github.com/AtharvaMaskar/hmrc-income-tax">The tax library we check (our fork)</a></li>
+      </ul>
+    </div>
+    <div class="mark" role="img" aria-label="Rashomon">
+      <span style="--h:7">R</span><span class="off" style="--h:9">a</span><span style="--h:6">s</span><span style="--h:8">h</span><span class="off" style="--h:6">o</span><span style="--h:9">m</span><span class="off" style="--h:7">o</span><span style="--h:8">n</span>
+    </div>
+    <div class="small">
+      <p>Map, characters and fonts from <a href="https://github.com/a16z-infra/ai-town">AI Town</a> (a16z-infra, <a href="AI-TOWN-LICENSE.txt">MIT</a>). Full credits are in src/town/CREDITS.md in our repository.</p>
+      <p>Not connected with HMRC or GOV.UK, and not tax advice.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ---- Fill these in after the run. While any NIGHT value is null, its section stays hidden. ----
+const NIGHT = { hours: 6.25, cases: 125, merged: 85, waiting: 3, gaps: 32, kills: 2 }
+const VIDEO_URL = null
+const LIVE_URL = null
+// -----------------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches
+document.documentElement.classList.add('js')
+for (const [id, url] of [['video', VIDEO_URL], ['live', LIVE_URL]]) if (url) { $(id).href = url; $(id).hidden = false }
+if (Object.values(NIGHT).every(v => v !== null)) {
+  const names = { hours: 'hours without a person', cases: 'cases checked', merged: 'tests merged', waiting: 'fixes waiting for a person', gaps: 'gaps in the written rules', kills: 'times we pulled the plug' }
+  for (const k in names) { const d = document.createElement('div'), t = document.createElement('dt'), n = document.createElement('dd'); t.textContent = names[k]; n.textContent = NIGHT[k]; d.append(t, n); $('night').querySelector('dl').append(d) }
+  $('night').hidden = false
+}
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target) } }), { rootMargin: '0px 0px -6% 0px' })
+document.querySelectorAll('[data-r]').forEach(e => seen.observe(e))
+
+// the four real questions
+const ASKS = [
+  ['What if you earn minus £25,000.50?', 'Their tax-free allowance', '£12,570', 'They agree. Test merged.', 'Even with a negative income, you keep the full allowance.'],
+  ['What if only a twentieth of a penny of allowance is left?', 'Allowance on £125,139.999', '£1', 'They agree. Test merged.', 'The law rounds that sliver up to a whole pound.'],
+  ["What if you've already paid too much tax by month 8?", 'Tax to pay this month', '£0', 'They agree. Test merged.', 'You pay nothing this month. It is not a refund.'],
+  ["What if you're too rich for an allowance, but have one anyway?", 'What the rules say', null, "The rules don't settle it.", 'It goes in the morning report, for a person to settle.'],
+]
+const tabs = [...$('scouts').children], rows = [...$('verdict').querySelectorAll('li')]
+let at = 0, timers = []
+function ask(i) {
+  at = i; timers.forEach(clearTimeout); timers = []
+  const [q, what, value, head, why] = ASKS[i], out = $('out')
+  $('q').textContent = q; $('q').style.setProperty('--at', i); $('what').textContent = what
+  tabs.forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.classList.toggle('hop', n === i) })
+  rows[3].hidden = value === null
+  out.firstChild.textContent = head; out.lastChild.textContent = why
+  ;[...rows, out].forEach((r, n) => {
+    if (n < 4) { r.lastChild.textContent = value ?? '?'; r.classList.toggle('dark', value === null) }
+    if (calm) return
+    r.classList.add('wait'); timers.push(setTimeout(() => r.classList.remove('wait'), 350 + n * 330))
+  })
+}
+tabs.forEach((b, i) => b.onclick = () => ask(i))
+$('next').onclick = () => ask((at + 1) % ASKS.length)
+
+// pixel scenes: about 12 frames a second, and only while on screen
+const pic = n => { const i = new Image(); i.src = n + '.png'; return i }, FOLK = pic('folk'), MAP = pic('map'), FIRE = pic('campfire')
+const who = (g, c, r, dir, step, x, y, z = 1) => g.drawImage(FOLK, c * 96 + step * 32, r * 128 + dir * 32, 32, 32, Math.round(x - 16 * z), Math.round(y - 30 * z), 32 * z, 32 * z)
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+const HOUSES = [...Array(44)].map((_, i) => ({ x: i * 48, h: 70 + Math.floor(rnd() * 5) * 9, k: i % 3, c: [['#2c3a66', '#232f55'], ['#3b3358', '#2f2849'], ['#28455c', '#1f374b']][Math.floor(rnd() * 3)] }))
+const WINS = HOUSES.flatMap(h => [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]].map(([c, r]) => ({ x: h.x + 10 + c * 17, up: h.h - 12 - r * 23, on: rnd(), p: rnd() * 40 })))
+const STARS = [...Array(260)].map(() => [rnd() * 2100, rnd() * 560, rnd() * 6])
+function street(cv, t) {
+  const g = cv.getContext('2d'), box = cv.parentElement, w = Math.ceil(box.clientWidth / 2), h = Math.ceil(box.clientHeight / 2)
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * 2 + 'px'; cv.style.height = h * 2 + 'px' }
+  const G = h - 30, R = (c, x, y, a, b) => { g.fillStyle = c; g.fillRect(x, y, a, b) }
+  R('#0F1729', 0, 0, w, h)
+  for (const [x, y, p] of STARS) if (x < w && y < G) R(`rgba(232,224,204,${.2 + .35 * Math.sin(t * 1.5 + p) ** 2})`, x | 0, y | 0, 1, 1)
+  const mx = w - (w > 400 ? 120 : 52), my = w > 400 ? G - 200 : G - 160
+  for (const [x, y, a, b] of [[12, 0, 24, 48], [4, 4, 40, 40], [0, 12, 48, 24]]) R('#e8e0cc', mx + x, my + y, a, b)
+  R('#c9bf9f', mx + 10, my + 14, 8, 8); R('#c9bf9f', mx + 28, my + 28, 10, 8); R('#c9bf9f', mx + 26, my + 8, 6, 4)
+  for (const o of HOUSES) {
+    if (o.x > w) break
+    const y = G - o.h; R(o.c[0], o.x, y, 48, o.h)
+    for (let b = y + 4; b < G; b += 8) for (let a = (b / 8 | 0) % 2 * 6; a < 44; a += 12) R(o.c[1], o.x + a, b, 6, 2)
+    R(o.c[1], o.x + 44, y, 4, o.h)
+    if (o.k === 0) for (let n = 0; n < 6; n++) R('#7a3b2b', o.x - 2 + n * 4, y - 4 - n * 4, 52 - n * 8, 4)
+    else if (o.k === 1) { R('#7a3b2b', o.x - 2, y - 6, 52, 6); R('#57271c', o.x + 32, y - 18, 8, 12) }
+    else for (let n = 0; n < 5; n++) R('#7a3b2b', o.x - 2, y - 4 - n * 4, 52 - n * 10, 4)
+    R('#4a2c18', o.x + 29, G - 22, 12, 22); R('#c98f3e', o.x + 37, G - 11, 2, 2)
+  }
+  for (const o of WINS) {
+    if (o.x > w) break
+    const lit = Math.sin(t * .16 + o.p) > .15 - o.on * .5, y = G - o.up
+    R('#0a1020', o.x - 2, y - 2, 14, 18); R(lit ? '#FFC23D' : '#38415a', o.x, y, 10, 14); R('rgba(10,16,32,.55)', o.x + 4, y, 2, 14); R('rgba(10,16,32,.55)', o.x, y + 6, 10, 2)
+    if (lit) R('rgba(255,194,61,.12)', o.x - 5, y - 5, 20, 24)
+  }
+  R('#3a3f55', 0, G, w, 30); for (let q = 0; q < w + 24; q += 24) { R('#4b516b', q, G + 3, 20, 8); R('#4b516b', q - 12, G + 15, 20, 8) }
+  ;[[0, 0, 26], [0, 1, -20], [1, 1, 18], [4, 0, -24]].forEach(([c, r, v], i) => { const s = w + 80; who(g, c, r, v > 0 ? 2 : 1, calm ? 1 : [0, 1, 2, 1][Math.floor(t * 7 + i) % 4], ((i * s / 4 + 70 + t * v) % s + s) % s - 40, G + 22) })
+}
+function camp(cv, t) {
+  const g = cv.getContext('2d'), w = Math.ceil(cv.clientWidth / 2), h = Math.ceil(cv.clientHeight / 2)
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
+  g.imageSmoothingEnabled = false
+  // the clearing by the tents; 9 seconds of work, then 6 seconds dark, like a real restart
+  const ph = calm ? 1 : t % 15, off = ph > 9, ox = Math.max(0, Math.min(1280 - w, 790 - w / 2)), oy = Math.max(0, 185 - h / 2), k = Math.max(1, w / 1280)
+  g.drawImage(MAP, ox, oy, w / k, h / k, 0, 0, w, h)
+  const X = 790 - ox, Y = 215 - oy
+  if (!off) [[0, 0, 2, -72, 6], [0, 1, 2, -48, 38], [1, 1, 1, 46, 40], [4, 0, 1, 74, 8], [1, 0, 0, -36, -26], [2, 0, 0, 2, -40], [3, 1, 0, 38, -26]].forEach(([c, r, d, x, y], i) => who(g, c, r, d, !calm && Math.floor(t * 1.5 + i * 1.7) % 5 === 0 ? 2 : 1, X + x, Y + y + 10))
+  g.fillStyle = off ? 'rgba(6,9,26,.86)' : 'rgba(12,17,58,.5)'; g.fillRect(0, 0, w, h)
+  if (!off) {
+    g.globalCompositeOperation = 'lighter'
+    for (const [r, a] of [[130, .1], [95, .12], [60, .16]]) { g.fillStyle = `rgba(255,176,74,${a + Math.sin(t * 6) * .012})`; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill() }
+    g.globalCompositeOperation = 'source-over'
+    g.drawImage(FIRE, Math.floor(t * 7) % 4 * 32, 0, 32, 32, X - 16, Y - 16, 32, 32)
+  }
+  const say = off ? 'Stopped. Back in ' + Math.ceil(15 - ph) : ph < 3 && t > 15 ? 'Back. Same step.' : ''
+  if (say) { g.font = (w < 260 ? 14 : 16) + 'px VCR'; g.textAlign = 'center'; const a = g.measureText(say).width + 24, y = Math.max(8, Y - 84); g.fillStyle = '#0f1729'; g.fillRect(X - a / 2 - 3 | 0, y - 3, a + 6, 34); g.fillStyle = '#fdf8ea'; g.fillRect(X - a / 2 | 0, y, a, 28); g.fillStyle = '#2b1a0e'; g.fillText(say, X | 0, y + 20) }
+}
+const scenes = [[$('street'), street], [$('camp'), camp]].map(([cv, draw]) => ({ cv, draw, on: false }))
+const watch = new IntersectionObserver(es => es.forEach(e => { scenes.find(s => s.cv === e.target).on = e.isIntersecting; if (calm) paint(3) }))
+const paint = t => scenes.forEach(s => s.on && s.draw(s.cv, t))
+let last = 0
+const tick = ms => { if (ms - last > 80) { last = ms; paint(ms / 1000) } requestAnimationFrame(tick) }
+Promise.allSettled([FOLK.decode(), MAP.decode(), FIRE.decode(), document.fonts.load('16px VCR')]).then(() => {
+  scenes.forEach(s => watch.observe(s.cv)); calm ? addEventListener('resize', () => paint(3)) : requestAnimationFrame(tick)
+})
+</script>
+</body>
+</html>

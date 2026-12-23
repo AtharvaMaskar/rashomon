@@ -17,7 +17,24 @@ One more pound of income adds almost £2,500 of tax. A scout team suggested the 
 
 A second one came from the next rehearsal. The library charges an employee in National Insurance category Z £0 on a salary of £30,000; GOV.UK's table says 2% above the threshold, which is £348.32. Our plain boundary rules raised the case, but the crew filed it under "no written rule", because a fault of ours hid the needed rule from the witnesses. We found it by reading the cases, fixed the fault and asked again: all three witnesses then agreed. That second check ran outside the published logs.
 
-The 6-hour run and the demo video will be linked here.
+**See it:** [the Rashomon website](https://rashomon-site-production.up.railway.app). Its files are in [`site/`](site/).
+
+## The 6-hour run
+
+On 2026-12-23 the crew ran by itself from 3:00 PM to 9:15 PM IST, 6 hours 15 minutes, and nobody touched it. The [timestamped log](runs/night-1/log.jsonl) and its [morning report](runs/night-1/report.md) are unedited.
+
+| Result | Cases |
+|---|---|
+| A new test, merged after SonarQube passed it | 85 |
+| The written rules don't settle the answer | 32 |
+| A possible fix, waiting for a person | 3 |
+| Failed: no planted bug made the new test fail, so it was not used | 3 |
+| Skipped: an earlier run had already opened its pull request | 2 |
+| **Finished** | **125** |
+
+- **Pull the plug:** our watchdog killed the crew twice at random moments, and both landed in the middle of a merge. It was back in about 5 seconds each time and carried on from the same step.
+- **Budget:** it spent US$23.81 of its US$25. At 8:39 PM it had too little left to start another case safely, so it took no new ones and waited 36 minutes for the end. Earlier it also paused, about 75 minutes in all, to spread its money over the night. The log shows every pause.
+- **The possible fixes:** two are the same faulty line in Scottish income tax, found from two different cases. The third is a missing 2% rate in National Insurance. AI agents found them and no tax expert has confirmed them.
 
 ## The problem
 

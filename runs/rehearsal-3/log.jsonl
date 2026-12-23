@@ -1,0 +1,243 @@
+{"at":"2026-12-23T08:53:37.254Z","event":"watchdog: child started","pid":16849}
+{"at":"2026-12-23T08:53:38.562Z","event":"no rules held","team":"boundary","function":"calculateDividendTax","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.563Z","event":"no rules held","team":"boundary","function":"calculateStudentLoanRepayments","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.563Z","event":"no rules held","team":"boundary","function":"calculateEmployerNationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.564Z","event":"no rules held","team":"boundary","function":"calculateIncomeTax","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.564Z","event":"no rules held","team":"boundary","function":"calculateApprenticeshipLevy","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculatePersonalAllowance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateEmployerNationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateEmployeeNationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateStudentLoanRepayments","year":"2023/24","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateApprenticeshipLevy","year":"2023/24","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateEmployerNationalInsurance","year":"2023/24","country":"Scotland"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateClass4NationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateClass2NationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateClass3NationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.565Z","event":"no rules held","team":"boundary","function":"calculateEmployeeNationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.566Z","event":"no rules held","team":"boundary","function":"calculateIncomeTax","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:38.566Z","event":"no rules held","team":"boundary","function":"calculateEmployeeNationalInsurance","year":"2023/24","country":"Scotland"}
+{"at":"2026-12-23T08:53:38.566Z","event":"started","pid":16849}
+{"at":"2026-12-23T08:53:38.566Z","event":"using the computer's own GitHub login"}
+{"at":"2026-12-23T08:53:38.567Z","event":"swarm round","teams":{"team-1":{"targetId":"calculatePersonalAllowance","angle":"money"},"team-2":{"targetId":"calculateIncomeTax","angle":"time"},"team-3":{"targetId":"calculateIncomeTax:cumulative","angle":"people"},"team-4":{"targetId":"calculateEmployeeNationalInsurance","angle":"order"}}}
+{"at":"2026-12-23T08:53:55.513Z","event":"scout","team":"team-1","targetId":"calculatePersonalAllowance","angle":"money","move":"extreme","suggestions":5,"began":"2026-12-23T08:53:38.567Z","ended":"2026-12-23T08:53:45.591Z"}
+{"at":"2026-12-23T08:53:55.514Z","event":"scout","team":"team-2","targetId":"calculateIncomeTax","angle":"time","move":"collision","suggestions":5,"began":"2026-12-23T08:53:38.574Z","ended":"2026-12-23T08:53:51.617Z"}
+{"at":"2026-12-23T08:53:55.514Z","event":"no rules held","team":"team-2","function":"calculateIncomeTax","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:55.514Z","event":"scout","team":"team-3","targetId":"calculateIncomeTax:cumulative","angle":"people","move":"contradiction","suggestions":5,"began":"2026-12-23T08:53:38.577Z","ended":"2026-12-23T08:53:55.423Z"}
+{"at":"2026-12-23T08:53:55.515Z","event":"scout","team":"team-4","targetId":"calculateEmployeeNationalInsurance","angle":"order","move":"missing","suggestions":5,"began":"2026-12-23T08:53:38.578Z","ended":"2026-12-23T08:53:55.513Z"}
+{"at":"2026-12-23T08:53:55.515Z","event":"no rules held","team":"team-4","function":"calculateEmployeeNationalInsurance","year":"2022/23","country":"England/NI/Wales"}
+{"at":"2026-12-23T08:53:55.516Z","event":"next square","team":"team-1","from":{"targetId":"calculatePersonalAllowance","angle":"money"},"to":{"targetId":"calculateEmployeeNationalInsurance:dated","angle":"money"}}
+{"at":"2026-12-23T08:53:55.516Z","event":"next square","team":"team-2","from":{"targetId":"calculateIncomeTax","angle":"time"},"to":{"targetId":"calculateEmployerNationalInsurance","angle":"money"}}
+{"at":"2026-12-23T08:53:55.517Z","event":"next square","team":"team-3","from":{"targetId":"calculateIncomeTax:cumulative","angle":"people"},"to":{"targetId":"calculateEmployerNationalInsurance:dated","angle":"money"}}
+{"at":"2026-12-23T08:53:55.524Z","event":"next square","team":"team-4","from":{"targetId":"calculateEmployeeNationalInsurance","angle":"order"},"to":{"targetId":"calculateClass2NationalInsurance","angle":"money"}}
+{"at":"2026-12-23T08:53:55.808Z","caseId":"1d62ce71cbaf","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T08:53:55.855Z","caseId":"1d62ce71cbaf","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T08:53:55.857Z","caseId":"1d62ce71cbaf","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T08:53:55.858Z","caseId":"1d62ce71cbaf","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T08:53:55.858Z","caseId":"1d62ce71cbaf","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T08:53:55.859Z","caseId":"1d62ce71cbaf","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T08:53:55.859Z","caseId":"1d62ce71cbaf","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T08:53:58.601Z","caseId":"1d62ce71cbaf","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T08:53:59.645Z","caseId":"1d62ce71cbaf","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:01.731Z","caseId":"1d62ce71cbaf","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:01.733Z","caseId":"1d62ce71cbaf","event":"step-start","step":"compare"}
+{"at":"2026-12-23T08:54:01.733Z","caseId":"1d62ce71cbaf","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:01.735Z","caseId":"1d62ce71cbaf","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T08:54:19.822Z","caseId":"1d62ce71cbaf","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:19.827Z","caseId":"1d62ce71cbaf","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T08:54:21.335Z","caseId":"1d62ce71cbaf","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:21.338Z","caseId":"1d62ce71cbaf","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T08:54:27.431Z","caseId":"1d62ce71cbaf","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T08:54:27.434Z","caseId":"1d62ce71cbaf","event":"step-start","step":"gate"}
+{"at":"2026-12-23T08:55:09.659Z","caseId":"1d62ce71cbaf","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T08:55:09.662Z","caseId":"1d62ce71cbaf","event":"step-start","step":"merge"}
+{"at":"2026-12-23T08:56:50.874Z","caseId":"1d62ce71cbaf","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T08:56:50.875Z","caseId":"1d62ce71cbaf","event":"step-start","step":"record"}
+{"at":"2026-12-23T08:56:50.878Z","caseId":"1d62ce71cbaf","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T08:56:50.880Z","event":"case finished","caseId":"1d62ce71cbaf","status":"merged","reason":"the proven test passed SonarQube and was merged","source":"swarm","team":"team-1","angle":"money","move":"extreme","why":"The s.35(3) round-up rule makes the remaining £0.0005 of allowance into £1, but the code might round to pence first, apply a tolerance or cut off early and return 0."}
+{"at":"2026-12-23T08:56:50.888Z","caseId":"905c81791eca","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T08:56:50.953Z","caseId":"905c81791eca","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T08:56:50.954Z","caseId":"905c81791eca","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T08:56:50.955Z","caseId":"905c81791eca","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T08:56:50.956Z","caseId":"905c81791eca","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T08:56:50.957Z","caseId":"905c81791eca","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T08:56:50.957Z","caseId":"905c81791eca","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T08:56:54.900Z","caseId":"905c81791eca","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T08:56:55.142Z","caseId":"905c81791eca","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:01.075Z","caseId":"905c81791eca","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:01.077Z","caseId":"905c81791eca","event":"step-start","step":"compare"}
+{"at":"2026-12-23T08:57:01.077Z","caseId":"905c81791eca","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:01.080Z","caseId":"905c81791eca","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T08:57:17.765Z","caseId":"905c81791eca","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:17.767Z","caseId":"905c81791eca","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T08:57:19.730Z","caseId":"905c81791eca","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:19.732Z","caseId":"905c81791eca","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T08:57:26.444Z","caseId":"905c81791eca","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:26.446Z","caseId":"905c81791eca","event":"step-start","step":"gate"}
+{"at":"2026-12-23T08:57:52.736Z","caseId":"905c81791eca","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T08:57:52.739Z","caseId":"905c81791eca","event":"step-start","step":"merge"}
+{"at":"2026-12-23T08:59:30.721Z","event":"watchdog: deliberate kill (chaos)","pid":16849}
+{"at":"2026-12-23T08:59:30.734Z","event":"watchdog: child ended","code":null,"signal":"SIGKILL"}
+{"at":"2026-12-23T08:59:35.736Z","event":"watchdog: child started","pid":31487}
+{"at":"2026-12-23T08:59:36.955Z","event":"restarted","pid":31487,"secondsSinceLast":104}
+{"at":"2026-12-23T08:59:36.956Z","event":"using the computer's own GitHub login"}
+{"at":"2026-12-23T08:59:36.962Z","caseId":"905c81791eca","event":"resume","phase":"after_superstep","next":["merge"]}
+{"at":"2026-12-23T08:59:36.968Z","caseId":"905c81791eca","event":"step-start","step":"merge"}
+{"at":"2026-12-23T08:59:37.599Z","caseId":"905c81791eca","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T08:59:37.602Z","caseId":"905c81791eca","event":"step-start","step":"record"}
+{"at":"2026-12-23T08:59:37.604Z","caseId":"905c81791eca","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T08:59:37.607Z","event":"case finished","caseId":"905c81791eca","status":"merged","reason":"the proven test passed SonarQube and was merged","source":"swarm","team":"team-2","angle":"time","move":"collision","why":"The 2023/24 bands put additional rate on income after allowances above £125,140, so with the allowance tapered to zero the code might still use the earlier £150,000 threshold in this first year of the change."}
+{"at":"2026-12-23T08:59:37.615Z","caseId":"e572f4b67a71","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T08:59:37.673Z","caseId":"e572f4b67a71","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T08:59:37.673Z","caseId":"e572f4b67a71","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T08:59:37.675Z","caseId":"e572f4b67a71","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T08:59:37.675Z","caseId":"e572f4b67a71","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T08:59:37.679Z","caseId":"e572f4b67a71","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T08:59:37.679Z","caseId":"e572f4b67a71","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T08:59:46.004Z","caseId":"e572f4b67a71","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T08:59:46.005Z","caseId":"e572f4b67a71","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.952Z","caseId":"e572f4b67a71","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.954Z","caseId":"e572f4b67a71","event":"step-start","step":"compare"}
+{"at":"2026-12-23T09:00:44.954Z","caseId":"e572f4b67a71","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.956Z","caseId":"e572f4b67a71","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T09:00:44.956Z","caseId":"e572f4b67a71","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.958Z","caseId":"e572f4b67a71","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T09:00:44.958Z","caseId":"e572f4b67a71","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.960Z","caseId":"e572f4b67a71","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T09:00:44.960Z","caseId":"e572f4b67a71","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.962Z","caseId":"e572f4b67a71","event":"step-start","step":"gate"}
+{"at":"2026-12-23T09:00:44.962Z","caseId":"e572f4b67a71","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.964Z","caseId":"e572f4b67a71","event":"step-start","step":"merge"}
+{"at":"2026-12-23T09:00:44.964Z","caseId":"e572f4b67a71","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.966Z","caseId":"e572f4b67a71","event":"step-start","step":"record"}
+{"at":"2026-12-23T09:00:44.966Z","caseId":"e572f4b67a71","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:44.971Z","event":"case finished","caseId":"e572f4b67a71","status":"gap","reason":"the written rules do not settle the value","source":"swarm","team":"team-3","angle":"people","move":"contradiction","why":"A full allowance alongside income at which it should be gone is settled by the README rule that a supplied personalAllowance is used (pro-rated to 1,047.50), and the code might taper it anyway or mishandle the additional-rate boundary."}
+{"at":"2026-12-23T09:00:44.975Z","caseId":"acf540885e2d","event":"step-start","step":"run_target"}
+{"at":"2026-12-23T09:00:45.042Z","caseId":"acf540885e2d","event":"step-end","step":"run_target","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:45.042Z","caseId":"acf540885e2d","event":"step-start","step":"excerpts"}
+{"at":"2026-12-23T09:00:45.043Z","caseId":"acf540885e2d","event":"step-end","step":"excerpts","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:45.044Z","caseId":"acf540885e2d","event":"step-start","step":"witness_1"}
+{"at":"2026-12-23T09:00:45.044Z","caseId":"acf540885e2d","event":"step-start","step":"witness_2"}
+{"at":"2026-12-23T09:00:45.045Z","caseId":"acf540885e2d","event":"step-start","step":"witness_3"}
+{"at":"2026-12-23T09:00:49.450Z","caseId":"acf540885e2d","event":"step-end","step":"witness_2","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:50.138Z","caseId":"acf540885e2d","event":"step-end","step":"witness_1","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:58.221Z","caseId":"acf540885e2d","event":"step-end","step":"witness_3","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:58.223Z","caseId":"acf540885e2d","event":"step-start","step":"compare"}
+{"at":"2026-12-23T09:00:58.223Z","caseId":"acf540885e2d","event":"step-end","step":"compare","ok":true,"saved":false}
+{"at":"2026-12-23T09:00:58.225Z","caseId":"acf540885e2d","event":"step-start","step":"write_test"}
+{"at":"2026-12-23T09:01:23.236Z","caseId":"acf540885e2d","event":"write-attempt-failed","attempt":1,"reason":"Tirion did not complete: incomplete"}
+{"at":"2026-12-23T09:01:41.738Z","caseId":"acf540885e2d","event":"step-end","step":"write_test","ok":true,"saved":false}
+{"at":"2026-12-23T09:01:41.742Z","caseId":"acf540885e2d","event":"step-start","step":"prove_test"}
+{"at":"2026-12-23T09:01:45.181Z","caseId":"acf540885e2d","event":"step-end","step":"prove_test","ok":true,"saved":false}
+{"at":"2026-12-23T09:01:45.185Z","caseId":"acf540885e2d","event":"step-start","step":"open_pr"}
+{"at":"2026-12-23T09:01:51.409Z","caseId":"acf540885e2d","event":"step-end","step":"open_pr","ok":true,"saved":false}
+{"at":"2026-12-23T09:01:51.412Z","caseId":"acf540885e2d","event":"step-start","step":"gate"}
+{"at":"2026-12-23T09:02:33.653Z","caseId":"acf540885e2d","event":"step-end","step":"gate","ok":true,"saved":false}
+{"at":"2026-12-23T09:02:33.660Z","caseId":"acf540885e2d","event":"step-start","step":"merge"}
+{"at":"2026-12-23T09:04:14.571Z","caseId":"acf540885e2d","event":"step-end","step":"merge","ok":true,"saved":false}
+{"at":"2026-12-23T09:04:14.575Z","caseId":"acf540885e2d","event":"step-start","step":"record"}
+{"at":"2026-12-23T09:04:14.577Z","caseId":"acf540885e2d","event":"step-end","step":"record","ok":true,"saved":false}
+{"at":"2026-12-23T09:04:14.583Z","event":"case finished","caseId":"acf540885e2d","status":"merged","reason":"the proven test passed SonarQube and was merged","source":"swarm","team":"team-4","angle":"order","move":"missing","why":"With rateBasis left out, the README says one set of rates applies to 2023/24 (the post-6 January cut in its example), so category B should pair the reduced post-cut main rate with 2% above the weekly upper limit, and the separately stored B rate might come from the other side of the change."}
+{"at":"2026-12-23T09:04:16.315Z","event":"survey","file":"src/personalAllowance.ts","bug":"line 22: taperPersonalAllowance({ defaultPersonal -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:04:17.098Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: < -> <=","outcome":"caught"}
+{"at":"2026-12-23T09:04:17.914Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: 1 -> 2","outcome":"caught"}
+{"at":"2026-12-23T09:04:18.681Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: > -> >=","outcome":"caught"}
+{"at":"2026-12-23T09:04:19.450Z","event":"survey","file":"src/incomeTax.ts","bug":"line 492: 12 -> 13","outcome":"caught"}
+{"at":"2026-12-23T09:04:20.212Z","event":"survey","file":"src/incomeTax.ts","bug":"line 497: calculateScottishCumulativePayeTaxes({ t -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:04:20.974Z","event":"survey","file":"src/incomeTax.ts","bug":"line 31: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:21.747Z","event":"survey","file":"src/incomeTax.ts","bug":"line 32: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:22.508Z","event":"survey","file":"src/incomeTax.ts","bug":"line 35: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:23.299Z","event":"survey","file":"src/incomeTax.ts","bug":"line 36: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:24.096Z","event":"survey","file":"src/incomeTax.ts","bug":"line 37: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:24.851Z","event":"survey","file":"src/incomeTax.ts","bug":"line 39: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:25.581Z","event":"survey","file":"src/incomeTax.ts","bug":"line 39: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:04:26.302Z","event":"survey","file":"src/incomeTax.ts","bug":"line 41: < -> <=","outcome":"missed"}
+{"at":"2026-12-23T09:04:27.111Z","event":"survey","file":"src/incomeTax.ts","bug":"line 47: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:27.861Z","event":"survey","file":"src/incomeTax.ts","bug":"line 49: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:28.598Z","event":"survey","file":"src/incomeTax.ts","bug":"line 50: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:29.342Z","event":"survey","file":"src/incomeTax.ts","bug":"line 51: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:30.106Z","event":"survey","file":"src/incomeTax.ts","bug":"line 53: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:30.869Z","event":"survey","file":"src/incomeTax.ts","bug":"line 53: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:31.594Z","event":"survey","file":"src/incomeTax.ts","bug":"line 57: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:32.349Z","event":"survey","file":"src/incomeTax.ts","bug":"line 58: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:33.121Z","event":"survey","file":"src/incomeTax.ts","bug":"line 63: { total: basicRateTax + higherRateTax +  -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:04:33.884Z","event":"survey","file":"src/incomeTax.ts","bug":"line 64: + -> -","outcome":"caught"}
+{"at":"2026-12-23T09:04:34.604Z","event":"survey","file":"src/incomeTax.ts","bug":"line 64: + -> -","outcome":"missed"}
+{"at":"2026-12-23T09:04:35.324Z","event":"survey","file":"src/incomeTax.ts","bug":"line 104: 12 -> 13","outcome":"missed"}
+{"at":"2026-12-23T09:04:36.063Z","event":"survey","file":"src/incomeTax.ts","bug":"line 116: > -> >=","outcome":"caught"}
+{"at":"2026-12-23T09:04:36.815Z","event":"survey","file":"src/incomeTax.ts","bug":"line 122: 12 -> 13","outcome":"caught"}
+{"at":"2026-12-23T09:04:37.554Z","event":"survey","file":"src/incomeTax.ts","bug":"line 126: max -> min","outcome":"caught"}
+{"at":"2026-12-23T09:04:38.288Z","event":"survey","file":"src/incomeTax.ts","bug":"line 127: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:04:39.046Z","event":"survey","file":"src/incomeTax.ts","bug":"line 128: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:39.766Z","event":"survey","file":"src/incomeTax.ts","bug":"line 131: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:40.475Z","event":"survey","file":"src/incomeTax.ts","bug":"line 134: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:04:41.212Z","event":"survey","file":"src/incomeTax.ts","bug":"line 135: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:41.942Z","event":"survey","file":"src/incomeTax.ts","bug":"line 136: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:42.634Z","event":"survey","file":"src/incomeTax.ts","bug":"line 138: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:43.332Z","event":"survey","file":"src/incomeTax.ts","bug":"line 138: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:04:44.020Z","event":"survey","file":"src/incomeTax.ts","bug":"line 140: < -> <=","outcome":"missed"}
+{"at":"2026-12-23T09:04:44.746Z","event":"survey","file":"src/incomeTax.ts","bug":"line 146: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:45.487Z","event":"survey","file":"src/incomeTax.ts","bug":"line 148: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:04:45.899Z","event":"watchdog: deliberate kill (chaos)","pid":31487}
+{"at":"2026-12-23T09:04:45.911Z","event":"watchdog: child ended","code":null,"signal":"SIGKILL"}
+{"at":"2026-12-23T09:04:50.913Z","event":"watchdog: child started","pid":33886}
+{"at":"2026-12-23T09:04:52.135Z","event":"restarted","pid":33886,"secondsSinceLast":7}
+{"at":"2026-12-23T09:04:52.136Z","event":"using the computer's own GitHub login"}
+{"at":"2026-12-23T09:04:52.880Z","event":"survey","file":"src/incomeTax.ts","bug":"line 149: - -> +","outcome":"missed"}
+{"at":"2026-12-23T09:04:53.640Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 496: max -> min","outcome":"caught"}
+{"at":"2026-12-23T09:04:54.395Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 497: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:55.242Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 498: min -> max","outcome":"caught"}
+{"at":"2026-12-23T09:04:56.020Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 498: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:56.846Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: max -> min","outcome":"caught"}
+{"at":"2026-12-23T09:04:57.638Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:04:58.431Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 500: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:04:59.238Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 502: ( (middleSection * middleRate + upperSec -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:04:59.988Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 503: + -> -","outcome":"caught"}
+{"at":"2026-12-23T09:05:00.746Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 238: ({ monthly: { primaryThreshold: 1_048, u -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:01.495Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 240: 1_048 -> 1049","outcome":"caught"}
+{"at":"2026-12-23T09:05:02.243Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 241: 4_189 -> 4190","outcome":"caught"}
+{"at":"2026-12-23T09:05:03.040Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 243: 2_083 -> 2084","outcome":"caught"}
+{"at":"2026-12-23T09:05:03.859Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 244: 2_083 -> 2084","outcome":"missed"}
+{"at":"2026-12-23T09:05:04.681Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 247: 12_570 -> 12571","outcome":"caught"}
+{"at":"2026-12-23T09:05:05.537Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 248: 50_270 -> 50271","outcome":"caught"}
+{"at":"2026-12-23T09:05:06.341Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 250: 25_000 -> 25001","outcome":"caught"}
+{"at":"2026-12-23T09:05:07.125Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 251: 25_000 -> 25001","outcome":"missed"}
+{"at":"2026-12-23T09:05:07.948Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 279: 2 -> 3","outcome":"caught"}
+{"at":"2026-12-23T09:05:08.752Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 280: `${date.getFullYear()}-${pad(date.getMon -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:09.562Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 280: + -> -","outcome":"caught"}
+{"at":"2026-12-23T09:05:10.373Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 280: 1 -> 2","outcome":"missed"}
+{"at":"2026-12-23T09:05:11.197Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 337: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:12.029Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 337: 4 -> 5","outcome":"caught"}
+{"at":"2026-12-23T09:05:12.875Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 339: + -> -","outcome":"caught"}
+{"at":"2026-12-23T09:05:13.669Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 339: 1 -> 2","outcome":"caught"}
+{"at":"2026-12-23T09:05:14.521Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 340: < -> <=","outcome":"caught"}
+{"at":"2026-12-23T09:05:15.349Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 340: > -> >=","outcome":"caught"}
+{"at":"2026-12-23T09:05:16.170Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 345: >= -> >","outcome":"caught"}
+{"at":"2026-12-23T09:05:16.990Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 345: <= -> <","outcome":"caught"}
+{"at":"2026-12-23T09:05:17.856Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 359: { ...rates, ...thresholds, periodsPerYea -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:18.687Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 373: niRatesByYear[year] -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:19.547Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 392: { middleRate: catAMiddleRate, upperRate: -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:20.368Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 403: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:21.162Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 403: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:22.021Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 409: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:22.877Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 426: thresholds.secondaryThreshold -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:23.669Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 541: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:05:24.469Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 546: <= -> <","outcome":"missed"}
+{"at":"2026-12-23T09:05:25.386Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 547: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:26.225Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 550: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:05:27.096Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 576: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:27.921Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 584: 52 -> 53","outcome":"caught"}
+{"at":"2026-12-23T09:05:28.744Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 586: <= -> <","outcome":"caught"}
+{"at":"2026-12-23T09:05:29.590Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 587: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:30.418Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 590: 52 -> 53","outcome":"caught"}
+{"at":"2026-12-23T09:05:31.216Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 604: niRates.class3WeeklyRate * 52 -> 0","outcome":"caught"}
+{"at":"2026-12-23T09:05:32.077Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 604: 52 -> 53","outcome":"caught"}
+{"at":"2026-12-23T09:05:32.940Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 627: <= -> <","outcome":"missed"}
+{"at":"2026-12-23T09:05:33.838Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 628: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:34.635Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 631: 0 -> 1","outcome":"missed"}
+{"at":"2026-12-23T09:05:35.473Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 632: 0 -> 1","outcome":"caught"}
+{"at":"2026-12-23T09:05:36.273Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 634: > -> >=","outcome":"missed"}
+{"at":"2026-12-23T09:05:37.094Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 635: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:05:37.916Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 636: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:05:38.731Z","event":"survey","file":"src/nationalInsurance.ts","bug":"line 640: - -> +","outcome":"caught"}
+{"at":"2026-12-23T09:05:51.568Z","event":"finished"}
+{"at":"2026-12-23T09:05:51.579Z","event":"watchdog: child ended","code":0,"signal":null}
