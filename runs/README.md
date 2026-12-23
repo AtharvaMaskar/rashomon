@@ -10,11 +10,18 @@ No command takes a file path. A run is a config file `<name>.json` in the night 
 node src/connect.ts --run <name>               # prepares a run from a GitHub repository, once
 node src/github.ts --check --run <name>        # what the GitHub token can read; writes nothing
 node src/night.ts --run <name>
+node src/report-writer.ts --run <name>             # writes a finished run's report again, into <stateDir>/report-new.md
 node src/watchdog.ts --run <name> [--kill-every <min>-<max>]
 node src/page.ts --run <name> [--port <n>]          # shows both tests below beside the run
 node src/basin-run.ts --test <1|2> --run <name>     # writes the test's folder here; code from the run's targetSrcDir
 node src/live.ts --run <name> [--minutes <n>]       # publishes the page's data while the run works
 ```
+
+## The morning report
+
+When the night ends, one agent (`claude-opus-5-6`, no tools) writes the words of `<stateDir>/report.md` from the facts alone; the program writes the facts, tables and links. The program checks the words (numbers, cases, links, banned words, lengths), asks once more if they fail, and otherwise uses its own. $0.50 of `limitUsd` is held back for this from the start. The answer is saved in `<stateDir>/writer.json`, so a restart does not pay again. While the night runs, `report.md` holds the program's short version.
+
+`report-writer.ts` pays for a new call if the limit still has room, adds it to the spending file, and leaves `report.md` alone.
 
 `src/live.ts` only reads the run. Every `n` minutes (default 5, at least 3) it commits `data.json` to the `live-data` branch of `AtharvaMaskar/rashomon`, from its own clone in the night folder (`live-data/`), and it ends once the finished run's snapshot is pushed. It publishes nothing that holds a home folder path, an API key or a private e-mail address, and says so on the console. A copy of `src/page.html` served from any address other than this machine shows that branch, view only.
 
@@ -39,8 +46,8 @@ Two optional settings point the crew at another library and its rules. Give both
 
 - Every document is read once, when the run starts, and saved in `<stateDir>/documents`. A restart uses that copy. To use a changed document, start with a new `stateDir`.
 - A document that cannot be read stops the run before any paid call, and says why. The watchdog keeps trying, so stop it and fix the document or the settings.
-- A section (from one heading to the next) belongs to a function when it holds one of its `about` phrases or its name, as whole words. A function with no such section is not run and is listed under "Not checked". Otherwise it gets every section if all come to under 20,000 characters, and if not, its own sections, best match first, up to 20,000.
-- The report's "Rules used" part names each document, when it was fetched and its hash.
+- A section (from one heading to the next) belongs to a function when it holds one of its `about` phrases or its name, as whole words. A function with no such section is not run and is listed under "The rules don't say". Otherwise it gets every section if all come to under 20,000 characters, and if not, its own sections, best match first, up to 20,000.
+- The report's "Rules used" list, under "The numbers", names each document, when it was fetched and its hash.
 
 Two limits: the page (`src/page.ts`) still lists the HMRC functions, and writing tests and planting bugs need jest in the target.
 

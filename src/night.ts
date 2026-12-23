@@ -11,6 +11,7 @@ import { isOdd } from "./compare.ts";
 import { useGithubToken } from "./github.ts";
 import { log, type LogEntry } from "./log.ts";
 import { coverage, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState } from "./map.ts";
+import { createWriter, loadRecords, reportRun, WRITER_HOLD_USD, type Writer } from "./report-writer.ts";
 import { tally, writeReport } from "./report.ts";
 import { hasRules, rulesFor, yearAndCountry } from "./rule-library.ts";
 import { loadRun } from "./runs.ts";
@@ -60,6 +61,8 @@ export type NightDeps = {
   /** For the rule documents; tests replace them. */
   fetch?: typeof globalThis.fetch;
   documentsDir?: string;
+  /** Writes the words of the morning report; without one the report is our program's own. */
+  writer?: Writer;
 };
 
 /** Where a case came from. `why` is the scout's own reason. */
@@ -139,6 +142,7 @@ function realDeps(apiKey: string): NightDeps {
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     online,
+    ...(apiKey ? { writer: createWriter({ apiKey }) } : {}),
   };
 }
 
@@ -633,7 +637,8 @@ export async function runNight(
     if (state.current) return finishCurrent();
     const elapsed = deps.now() - state.startedAt;
     const pace = config.limitUsd * (elapsed / planned) + 2;
-    if (spend.canSpend(1) && spend.total() < pace) {
+    // the writer's share is never spent on cases
+    if (spend.canSpend(1 + WRITER_HOLD_USD) && spend.total() < pace) {
       const work = nextWork();
       if (work) {
         endIdle();
@@ -643,7 +648,7 @@ export async function runNight(
       }
       // A round starts on an empty queue and adds at most 20, so the queue never reaches 24.
       const round = TEAMS.length * CALL_USD;
-      if (spend.canSpend(round) && spend.total() + round <= pace) {
+      if (spend.canSpend(round + WRITER_HOLD_USD) && spend.total() + round <= pace) {
         endIdle();
         return swarmRound();
       }
@@ -687,6 +692,15 @@ export async function runNight(
     );
   }
 
+  const totals = () => ({ totalUsd: spend.total(), limitUsd: config.limitUsd });
+  const reportFile = join(stateDir, "report.md");
+  /** Our program's short version stands in until the night ends. */
+  // ponytail: reads every record and the whole log each round; fine for one night.
+  function standIn(): void {
+    const records = loadRecords(stateDir, state);
+    save(reportFile, writeReport(state, records, totals(), readLog(logFile), null, true));
+  }
+
   try {
     restore(surveyOptions);
   } catch (error) {
@@ -698,6 +712,7 @@ export async function runNight(
       await step();
       persist();
       progress();
+      standIn();
     } catch (error) {
       try {
         note("error", { reason: message(error) });
@@ -713,17 +728,24 @@ export async function runNight(
   state.finishedAt ??= deps.now();
   persist();
   try {
-    const records = state.results.flatMap(({ id }) => {
-      try {
-        return [JSON.parse(readFileSync(join(stateDir, "cases", id, "outcome.json"), "utf8")) as CaseRecord];
-      } catch {
-        return []; // a case that failed three times has no outcome file
-      }
+    await reportRun({
+      state,
+      stateDir,
+      log: readLog(logFile),
+      spend,
+      writer: deps.writer,
+      note,
+      to: reportFile,
+      file: join(stateDir, "writer.json"),
     });
-    const totals = { totalUsd: spend.total(), limitUsd: config.limitUsd };
-    save(join(stateDir, "report.md"), writeReport(state, records, totals, readLog(logFile)));
   } catch (error) {
     note("error", { reason: `report: ${message(error)}` });
+    try {
+      // not the stand-in, which says the night is still running
+      save(reportFile, writeReport(state, loadRecords(stateDir, state), totals(), readLog(logFile)));
+    } catch {
+      // already logged
+    }
   }
   note("finished");
   progress();
