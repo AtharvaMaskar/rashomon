@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runCase, runJest, type Deps } from "../src/case-workflow.ts";
 import type { Exec } from "../src/exec.ts";
-import { effects, fakes, makeTarget, options, REAL, SOURCE } from "./fixtures/case.ts";
+import { effects, fakes, FIXED, makeTarget, options, REAL, SOURCE } from "./fixtures/case.ts";
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "rashomon-case-"));
@@ -61,7 +61,8 @@ const answer = (value: number): Deps["ask"] => async () =>
   ({ model: "m", status: "answer", value, excerpt: 1, quote: "one fifth", reason: "" });
 
 const others: [string, Partial<Deps>, string, { publish?: boolean }?][] = [
-  ["the code differs", { ask: answer(1) }, "needs-approval"],
+  ["the code differs and publishing is off", { ask: answer(1) }, "needs-approval", { publish: false }],
+  ["the code differs by timing out", { ask: answer(1), runTarget: async () => ({ status: "timeout" }) }, "needs-approval"],
   ["the witnesses split", { ask: async (i, request) => answer(i)(i, request) }, "question"],
   ["no rule settles it", { ask: async () => ({ model: "m", status: "not-enough-information", reason: "" }) }, "gap"],
   ["an odd match", { ask: answer(-1), runTarget: async () => ({ status: "value", value: -1 }) }, "needs-approval"],
@@ -146,6 +147,133 @@ for (const hang of ["ask 2", "write_test", "pr created"]) {
     }
   });
 }
+
+test("a differing result gets a fix pull request that is never merged, even when the gate is OK", async (t) => {
+  const { root, run } = setup(t);
+  let sent: Parameters<Deps["openPrOnce"]>[0] | undefined;
+  const done = await run({
+    ask: answer(1),
+    openPrOnce: async (request) => {
+      sent = request;
+      return fakes(root).openPrOnce(request);
+    },
+  });
+  assert.equal(done.status, "needs-approval", done.reason);
+  assert.match(done.reason, /gate OK/);
+  assert.ok(done.prUrl);
+  assert.deepEqual(effects(root).filter((line) => /write|jest|suite|gate|merge/.test(line)), [
+    "write_fix", "jest", "jest", "suite", "gate",
+  ]);
+  assert.equal(sent!.title, `Rashomon: possible fix for tax (${done.case.id})`);
+  assert.deepEqual([...sent!.files].sort(), [`src/rashomon-${done.case.id}.test.ts`, "src/tax.ts"]);
+  assert.match(sent!.body, /12345[\s\S]*"value": 2469[\s\S]*`1`[\s\S]*"one fifth"/);
+  assert.match(sent!.body, /This changes behaviour\. A person must decide\. Rashomon will not merge it\./);
+  assert.equal(readFileSync(join(root, "state", done.case.id, "work-1", "src/tax.ts"), "utf8"), FIXED);
+});
+
+test("a test that fails on the original by the original error proves a fix", async (t) => {
+  const { root, run } = setup(t);
+  const done = await run({
+    ask: answer(1),
+    runTarget: async () => ({ status: "error", message: "income too large" }),
+    runJest: async (workdir) => {
+      const fixed = readFileSync(join(workdir, "src/tax.ts"), "utf8") === FIXED;
+      return { passed: fixed, assertionFailed: false, detail: "", failures: fixed ? [] : ["Error: income too large"] };
+    },
+  });
+  assert.ok(done.prUrl, done.reason);
+  assert.ok(!effects(root).includes("merge"));
+});
+
+const badFixes: [string, Deps["runJest"], RegExp][] = [
+  ["breaks the existing suite", async (workdir, file) => {
+    const fixed = readFileSync(join(workdir, "src/tax.ts"), "utf8") === FIXED;
+    return { passed: fixed && file !== undefined, assertionFailed: !fixed, detail: "" };
+  }, /suite does not pass/],
+  ["has a test that passes on the original", async () => ({ passed: true, assertionFailed: false, detail: "" }), /original source/],
+  ["does not pass its own test", async () => ({ passed: false, assertionFailed: true, detail: "" }), /with the fix/],
+];
+
+for (const [name, runJestFake, reason] of badFixes) {
+  test(`no pull request for a fix that ${name}`, async (t) => {
+    const { root, run } = setup(t);
+    const done = await run({ ask: answer(1), runJest: runJestFake });
+    assert.equal(done.status, "needs-approval", done.reason);
+    assert.match(done.reason, reason);
+    assert.ok(!effects(root).includes("pr created") && !effects(root).includes("merge"));
+  });
+}
+
+test("a pull request that commits more than the one test is never merged", async (t) => {
+  const { root, run } = setup(t);
+  const done = await run({
+    openPrOnce: async (request) => {
+      writeFileSync(join(request.workdir, "src/tax.ts"), FIXED);
+      return fakes(root).openPrOnce({ ...request, files: [...request.files, "src/tax.ts"] });
+    },
+  });
+  assert.equal(done.status, "failed");
+  assert.match(done.reason, /refusing to merge/);
+  assert.ok(!effects(root).includes("merge"));
+});
+
+test("a private git address is refused before any working copy is made", async (t) => {
+  const { root, target, run } = setup(t);
+  execFileSync("git", ["config", "user.email", "me@example.com"], { cwd: target.dir });
+  const done = await run();
+  assert.equal(done.status, "failed");
+  assert.match(done.reason, /noreply/);
+  assert.ok(!effects(root).includes("write_test") && !effects(root).includes("pr created"));
+  // the id is not in a failed record's folder name alone: look at every case folder
+  const cases = readdirSync(join(root, "state"));
+  assert.ok(!cases.some((id) => readdirSync(join(root, "state", id)).some((name) => name.startsWith("work-"))));
+});
+
+test("given rules replace the rules file and still lose their giveaways", async (t) => {
+  const { root, target } = setup(t);
+  const { rulesFile, ...bare } = target;
+  const rules = [
+    { source: "law", heading: "Rate", text: "Tax is one fifth of income." },
+    { source: "law", heading: "Example", text: "Income 12345 gives 2469." },
+  ];
+  const more = { ...options(root, bare), rules, deps: fakes(root) };
+  const done = await runCase(more);
+  assert.equal(done.status, "merged", done.reason);
+  const saved = JSON.parse(readFileSync(join(root, "state", done.case.id, "excerpts.json"), "utf8"));
+  assert.deepEqual(saved, [rules[0]]);
+  await assert.rejects(runCase({ ...more, rules: undefined }), /rulesFile/);
+});
+
+test("the cost callback reaches both writers", async (t) => {
+  for (const differs of [false, true]) {
+    const { root, target } = setup(t);
+    const seen: unknown[] = [];
+    const cost = { source: "tirion" as const, model: "m", usd: 1 };
+    const deps = fakes(root);
+    await runCase({
+      ...options(root, target),
+      onCost: (c) => seen.push(c),
+      deps: {
+        ...deps,
+        ...(differs ? { ask: answer(1) } : {}),
+        writeTest: async (request) => (request.onCost?.(cost), deps.writeTest(request)),
+        writeFix: async (request) => (request.onCost?.(cost), deps.writeFix(request)),
+      },
+    });
+    assert.deepEqual(seen, [cost]);
+  }
+});
+
+test("without a file the whole suite runs, and failure messages come back", async () => {
+  const run: Exec = async (_command, args) => {
+    assert.ok(args[2]!.endsWith("jest") && args[3] === "--json");
+    const report = args.find((arg) => arg.startsWith("--outputFile="))!.slice("--outputFile=".length);
+    const assertionResults = [{ status: "failed", failureMessages: ["Error: \u001b[31mboom\u001b[39m"] }];
+    writeFileSync(report, JSON.stringify({ success: false, numPassedTests: 0, testResults: [{ assertionResults }] }));
+    return { code: 1, stdout: "", stderr: "", timedOut: false };
+  };
+  assert.deepEqual((await runJest("/work", undefined, run)).failures, ["Error: boom"]);
+});
 
 test("only an assertion failure in a jest report counts as a caught bug", async () => {
   const verdict = async (code: number, assertions: object[]) => {

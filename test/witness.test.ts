@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { functionModel } from "@future-agi/omega-core/testing";
 import { decide } from "../src/compare.ts";
+import type { Cost } from "../src/tirion.ts";
 import type { WitnessRequest } from "../src/types.ts";
 import { buildPrompt, createWitnesses, parseAnswer, WITNESSES } from "../src/witness.ts";
 
@@ -68,6 +69,31 @@ test("the Anthropic request carries the key and model and offers no tool", async
   assert.equal(sent[0]!.headers.get("x-api-key"), "test-key");
   assert.equal(sent[0]!.body.model, "claude-haiku-5-5");
   assert.equal(sent[0]!.body.tools, undefined);
+});
+
+test("each witness call is costed from its usage, or five cents without it", async () => {
+  const usage = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadInputTokens: 900_000 };
+  const providers = WITNESSES.map(({ id }, i) =>
+    functionModel({ id, respond: () => ({ content: JSON.stringify(reply), ...(i === 2 ? {} : { usage }) }) }),
+  );
+  const seen: Cost[] = [];
+  const ask = createWitnesses({ apiKey: "unused", providers, onCost: (cost) => seen.push(cost) });
+  for (const i of [0, 1, 2]) await ask(i, request);
+  assert.deepEqual(seen.map((c) => [c.source, c.model, c.usd]), [
+    ["claude", "claude-opus-5-6", 24],
+    ["claude", "claude-sonnet-5-6", 12],
+    ["claude", "claude-haiku-5-5", 0.05],
+  ]);
+});
+
+test("a refused reply is still costed", async () => {
+  const usage = { inputTokens: 1_000_000, outputTokens: 0 };
+  const providers = WITNESSES.map(({ id }) => functionModel({ id, respond: () => ({ content: "not json", usage }) }));
+  const seen: Cost[] = [];
+  const ask = createWitnesses({ apiKey: "unused", providers, onCost: (cost) => seen.push(cost) });
+  await assert.rejects(ask(0, request));
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]!.usd >= 4, String(seen[0]!.usd));
 });
 
 test("ask runs one tool-less witness per index; two against one is split", async () => {

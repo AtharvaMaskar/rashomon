@@ -12,6 +12,7 @@ function band(amount: number) {
   return amount * 0.2;
 }
 `;
+export const FIXED = SOURCE.replace("amount * 0.2", "amount * 0.25");
 export const INPUT = { income: 12345 };
 export const REAL = 2469;
 export const FN: Fn = { fn: "tax", signature: "tax(input: { income: number }): number", sourceFile: "src/tax.ts", field: "" };
@@ -37,7 +38,7 @@ export function makeTarget(root: string): Target {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
   git("init", "-q");
   git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.invalid");
+  git("config", "user.email", "test@users.noreply.github.com");
   git("add", ".");
   git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "target");
   return {
@@ -77,14 +78,31 @@ export function fakes(root: string, hang?: string): Deps {
       writeFileSync(join(workdir, expectedFile), "// a test\n");
       return { ok: true, files: [expectedFile], costNote: "" };
     },
-    // passes on the real code; only a bug in the helper makes it fail
-    runJest: async (workdir) => {
-      await effect("jest");
-      const source = readFileSync(join(workdir, FN.sourceFile), "utf8");
-      return { passed: source === SOURCE, assertionFailed: !source.includes("amount * 0.2"), detail: "" };
+    writeFix: async ({ workdir, sourceFile, expectedFile }) => {
+      await effect("write_fix");
+      writeFileSync(join(workdir, sourceFile), FIXED);
+      writeFileSync(join(workdir, expectedFile), "// a test\n");
+      return { ok: true, files: [sourceFile, expectedFile], costNote: "" };
     },
-    openPrOnce: async () => {
-      if (!effects(root).includes("pr created")) await effect("pr created");
+    // For a match: passes on the real code, and only a bug in the helper makes it fail.
+    // With the fix in place it passes; a fix's test then fails on the original.
+    runJest: async (workdir, file) => {
+      await effect(file ? "jest" : "suite");
+      const source = readFileSync(join(workdir, FN.sourceFile), "utf8");
+      const fixing = effects(root).includes("write_fix");
+      return {
+        passed: source === (fixing ? FIXED : SOURCE),
+        assertionFailed: fixing ? source === SOURCE : !source.includes("amount * 0.2"),
+        detail: "",
+      };
+    },
+    openPrOnce: async ({ workdir, files, title }) => {
+      if (!effects(root).includes("pr created")) {
+        const git = (...args: string[]) => execFileSync("git", args, { cwd: workdir });
+        git("add", "--", ...files);
+        git("-c", "commit.gpgsign=false", "commit", "-q", "-m", title);
+        await effect("pr created");
+      }
       return pr;
     },
     waitForGate: async () => {

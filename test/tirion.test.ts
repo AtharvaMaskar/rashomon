@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import type { Exec, ExecOptions, ExecResult } from "../src/exec.ts";
-import { stopLeftover, testBrief, writeTest } from "../src/tirion.ts";
+import { fixBrief, stopLeftover, testBrief, writeFix, writeTest, type Cost } from "../src/tirion.ts";
 
 const done = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "", timedOut: false });
 
@@ -41,6 +41,58 @@ test("anything but the one expected file, newly added, is a failure, as is an un
   ];
   for (const status of bad) assert.equal((await write(fake(status).run)).ok, false, status);
   assert.equal((await write(fake("?? src/a.test.ts\0", "incomplete").run)).ok, false);
+});
+
+test("a fix must change the source and add the test, and nothing else", async () => {
+  const fix = (status: string) =>
+    writeFix({
+      workdir: "/work", brief: "brief", expectedFile: "src/a.test.ts", sourceFile: "src/tax.ts", timeoutMs: 60_000,
+      run: fake(status).run,
+    });
+  assert.equal((await fix(" M src/tax.ts\0?? src/a.test.ts\0")).ok, true);
+  const bad = [
+    " M src/tax.ts\0?? src/a.test.ts\0 M src/other.ts\0",
+    " M src/tax.ts\0?? src/a.test.ts\0?? src/b.ts\0",
+    "?? src/a.test.ts\0",
+    " M src/tax.ts\0",
+    " D src/tax.ts\0?? src/a.test.ts\0",
+  ];
+  for (const status of bad) assert.equal((await fix(status)).ok, false, status);
+});
+
+test("each Tirion run that started is costed once, also when it fails", async () => {
+  const cost = async (result: object | undefined, timedOut = false) => {
+    const seen: Cost[] = [];
+    const run: Exec = async (command, args) => {
+      if (command === "git") return done(args[0] === "status" ? "" : "abc\n");
+      if (result) await writeFile(args[args.indexOf("--result-file") + 1]!, JSON.stringify(result));
+      return { ...done(), timedOut };
+    };
+    const written = await writeTest({
+      workdir: "/work", brief: "b", expectedFile: "src/a.test.ts", timeoutMs: 60_000, run,
+      onCost: (c) => seen.push(c),
+    });
+    assert.equal(written.ok, false);
+    return seen;
+  };
+  const usage = { turn: { estimated_usd_micros: 337909 } };
+  assert.deepEqual(await cost({ usage, effective_model: "m" }), [{ source: "tirion", model: "m", usd: 0.337909 }]);
+  assert.deepEqual(await cost(undefined, true), [{ source: "tirion", model: "unknown", usd: 0.5 }]);
+
+  const seen: Cost[] = [];
+  const missing: Exec = async (command) => {
+    if (command === "git") return done("abc\n");
+    throw new Error("spawn tirion ENOENT");
+  };
+  await writeTest({ workdir: "/w", brief: "b", expectedFile: "a", timeoutMs: 1, run: missing, onCost: (c) => seen.push(c) });
+  assert.deepEqual(seen, []);
+});
+
+test("neither brief asks for the network", () => {
+  const case_ = { id: "0123456789ab", targetCommit: "c", fn: "tax", input: 1, field: "" };
+  const brief = fixBrief(case_, 1, ["q"], "src/tax.ts");
+  assert.match(brief, /src\/tax\.ts/);
+  for (const text of [brief, testBrief(case_, 1, ["q"])]) assert.doesNotMatch(text, /network|https?:|download|install/i);
 });
 
 test("the Tirion environment has no key", async () => {

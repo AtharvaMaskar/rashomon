@@ -24,7 +24,9 @@ import { plantBugsInFile } from "./planted-bug.ts";
 import { dropGiveaways, loadExcerpts } from "./rules.ts";
 import { runTarget } from "./run-target.ts";
 import { waitForGate } from "./sonar.ts";
-import { changes, pickEnv, stopLeftover, testBrief, testFile, writeTest } from "./tirion.ts";
+import {
+  changes, fixBrief, pickEnv, stopLeftover, testBrief, testFile, writeFix, writeTest, type Cost,
+} from "./tirion.ts";
 import type { Case, Excerpt, Json, Outcome, RunResult, WitnessAnswer, WitnessRequest } from "./types.ts";
 import { WITNESSES, createWitnesses } from "./witness.ts";
 
@@ -34,17 +36,20 @@ export type Target = {
   dir: string;
   modulePath: string;
   commit: string;
-  rulesFile: string;
+  rulesFile?: string;
 };
 export type Fn = { fn: string; signature: string; sourceFile: string; field: string };
 
-export type JestResult = { passed: boolean; assertionFailed: boolean; detail: string };
+/** `failures` holds the failed tests' messages, only when jest ran to the end and failed. */
+export type JestResult = { passed: boolean; assertionFailed: boolean; detail: string; failures?: string[] };
 
 export type Deps = {
   ask: (index: number, request: WitnessRequest) => Promise<WitnessAnswer>;
   runTarget: typeof runTarget;
   writeTest: typeof writeTest;
-  runJest: (workdir: string, file: string) => Promise<JestResult>;
+  writeFix: typeof writeFix;
+  /** Without a file, the target's whole suite runs. */
+  runJest: (workdir: string, file?: string) => Promise<JestResult>;
   openPrOnce: typeof openPrOnce;
   waitForGate: typeof waitForGate;
   mergePr: typeof mergePr;
@@ -68,8 +73,8 @@ type Step = (typeof STEPS)[number];
 
 const MINUTE = 60_000;
 
-/** Runs only the given test file with the target's own jest, with the network denied. */
-export async function runJest(workdir: string, file: string, run: Exec = exec): Promise<JestResult> {
+/** Runs the given test file, or the whole suite, with the target's own jest, with the network denied. */
+export async function runJest(workdir: string, file?: string, run: Exec = exec): Promise<JestResult> {
   const temp = await mkdtemp(join(tmpdir(), "rashomon-jest-"));
   try {
     const report = join(temp, "report.json");
@@ -77,42 +82,42 @@ export async function runJest(workdir: string, file: string, run: Exec = exec): 
       "/usr/bin/sandbox-exec",
       [
         "-p", "(version 1)(allow default)(deny network*)",
-        join(workdir, "node_modules/.bin/jest"), file,
-        "--json", `--outputFile=${report}`, "--coverage=false", "--watchman=false",
+        join(workdir, "node_modules/.bin/jest"), ...(file ? [file] : []),
+        // --ci: a missing snapshot fails the test instead of being written
+        "--json", `--outputFile=${report}`, "--coverage=false", "--watchman=false", "--ci",
       ],
-      { cwd: workdir, env: pickEnv("PATH", "HOME", "TMPDIR", "LANG"), timeoutMs: 2 * MINUTE },
+      { cwd: workdir, env: pickEnv("PATH", "HOME", "TMPDIR", "LANG"), timeoutMs: (file ? 2 : 10) * MINUTE },
     );
     let passed = false;
-    let assertionFailed = false;
+    let failures: string[] = [];
     try {
       const data = JSON.parse(await readFile(report, "utf8"));
       passed = ran.code === 0 && data.success === true && data.numPassedTests > 0;
       // A crash, a type error or a time limit is not the test catching a wrong value.
-      assertionFailed =
-        !ran.timedOut &&
-        ran.code !== 0 &&
-        data.testResults.some((suite: any) =>
-          suite.assertionResults.some(
-            (test: any) =>
-              test.status === "failed" &&
-              test.failureMessages.some((m: string) => /\bexpect\(received\)/.test(stripVTControlCharacters(m))),
-          ),
+      if (!ran.timedOut && ran.code !== 0) {
+        failures = data.testResults.flatMap((suite: any) =>
+          suite.assertionResults
+            .filter((test: any) => test.status === "failed")
+            .flatMap((test: any) => test.failureMessages.map((m: string) => stripVTControlCharacters(m))),
         );
+      }
     } catch {
       // no readable report: neither a pass nor a caught bug
     }
-    return { passed, assertionFailed, detail: (ran.timedOut ? "jest timed out" : ran.stderr).slice(-500) };
+    const assertionFailed = failures.some((m) => /\bexpect\(received\)/.test(m));
+    return { passed, assertionFailed, failures, detail: (ran.timedOut ? "jest timed out" : ran.stderr).slice(-500) };
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
 }
 
-function realDeps(anthropicKey: string): Deps {
+function realDeps(anthropicKey: string, onCost?: (cost: Cost) => void): Deps {
   let witnesses: Deps["ask"] | undefined;
   return {
-    ask: (index, request) => (witnesses ??= createWitnesses({ apiKey: anthropicKey }))(index, request),
+    ask: (index, request) => (witnesses ??= createWitnesses({ apiKey: anthropicKey, onCost }))(index, request),
     runTarget,
     writeTest,
+    writeFix,
     runJest,
     openPrOnce,
     waitForGate,
@@ -146,7 +151,7 @@ function inside(dir: string, path: string): string {
   return found;
 }
 
-function check(target: Target, fn: Fn): void {
+function check(target: Target, fn: Fn, rules?: Excerpt[]): void {
   const strings = (value: any, keys: string[]) => {
     for (const key of keys) {
       if (typeof value?.[key] !== "string" || (value[key] === "" && key !== "field")) {
@@ -154,7 +159,8 @@ function check(target: Target, fn: Fn): void {
       }
     }
   };
-  strings(target, ["repo", "projectKey", "dir", "modulePath", "commit", "rulesFile"]);
+  strings(target, ["repo", "projectKey", "dir", "modulePath", "commit"]);
+  if (rules === undefined || target.rulesFile !== undefined) strings(target, ["rulesFile"]);
   strings(fn, ["fn", "signature", "sourceFile", "field"]);
   if (!/^[\w.-]+\/[\w.-]+$/.test(target.repo)) throw new Error("repo must be owner/name");
   if (!/^[0-9a-f]{40}$/.test(target.commit)) throw new Error("commit must be a full commit hash");
@@ -171,6 +177,8 @@ export async function runCase({
   publish = false,
   anthropicKey = "",
   sonarToken = "",
+  rules,
+  onCost,
   deps: replaced = {},
 }: {
   target: Target;
@@ -181,13 +189,16 @@ export async function runCase({
   publish?: boolean;
   anthropicKey?: string;
   sonarToken?: string;
+  /** The written rules to use instead of the target's rulesFile. */
+  rules?: Excerpt[];
+  /** Called as each paid call ends. */
+  onCost?: (cost: Cost) => void;
   deps?: Partial<Deps>;
 }): Promise<CaseRecord> {
-  check(target, fn);
-  const deps = { ...realDeps(anthropicKey), ...replaced };
+  check(target, fn, rules);
+  const deps = { ...realDeps(anthropicKey, onCost), ...replaced };
   const targetDir = resolve(target.dir);
   const sourceFile = inside(targetDir, fn.sourceFile);
-  const rulesFile = resolve(targetDir, target.rulesFile);
   const identity = { targetCommit: target.commit, fn: fn.fn, input, field: fn.field };
   const theCase: Case = { id: caseId(identity), ...identity };
   const id = theCase.id;
@@ -201,7 +212,17 @@ export async function runCase({
 
   const result = <T>(step: Step) => load<T>(at(step))!;
   type Compared = { outcome: Outcome; odd: boolean };
-  type Written = { skipped?: string; ok?: boolean; reason?: string; workdir: string; file: string; hash: string };
+  type Written = {
+    skipped?: string;
+    ok?: boolean;
+    reason?: string;
+    workdir: string;
+    file: string;
+    /** Every file Tirion changed, with its content hash. */
+    hashes: Record<string, string>;
+    /** For a fix: the changed source. */
+    fixed?: string;
+  };
   type Proof = { skipped?: string; proven?: boolean; bug?: string; reason?: string };
   type Opened = Partial<Pr> & { skipped?: string; headSha: string };
   type Gate = { skipped?: string; status?: "OK" | "ERROR" | "UNKNOWN" };
@@ -220,9 +241,7 @@ export async function runCase({
   }
 
   /** A fresh copy of the target on the case's own branch. */
-  async function workCopy(workdir: string): Promise<void> {
-    const name = await git(targetDir, "config", "user.name");
-    const email = await git(targetDir, "config", "user.email");
+  async function workCopy(workdir: string, { name, email }: { name: string; email: string }): Promise<void> {
     rmSync(workdir, { recursive: true, force: true });
     await git(dir, "clone", "--local", "--no-checkout", targetDir, workdir);
     await git(workdir, "remote", "set-url", "origin", `https://github.com/${target.repo}.git`);
@@ -238,9 +257,20 @@ export async function runCase({
   }
 
   async function write(): Promise<Json> {
-    if (result<Compared>("compare").outcome !== "match") return { skipped: "the outcome is not a match" };
-    if (result<Compared>("compare").odd) return { skipped: "the result is odd and needs a person" };
+    const { outcome, odd } = result<Compared>("compare");
+    const fix = outcome === "differs" && result<RunResult>("run_target").status !== "timeout";
+    if (!fix && outcome !== "match") return { skipped: "the outcome is not a match" };
+    if (!fix && odd) return { skipped: "the result is odd and needs a person" };
     if (!publish) return { skipped: "publishing is off" };
+
+    // Checked before any attempt, so the case can be run again once the address is set.
+    const identity = {
+      name: await git(targetDir, "config", "user.name"),
+      email: await git(targetDir, "config", "user.email"),
+    };
+    if (!identity.email.endsWith("@users.noreply.github.com")) {
+      throw new Error("the target's user.email must end in @users.noreply.github.com, so no private address is published");
+    }
 
     const attempts = at("attempts");
     const state = load<{ count: number; pid?: number; reason?: string }>(attempts) ?? { count: 0 };
@@ -254,18 +284,28 @@ export async function runCase({
       save(attempts, state);
       const workdir = join(dir, `work-${state.count}`);
       try {
-        await workCopy(workdir);
-        const written = await deps.writeTest({
+        await workCopy(workdir, identity);
+        const quotes = agreed.map((a) => a.quote);
+        const options = {
           workdir,
-          brief: testBrief(theCase, agreed[0]!.value, agreed.map((a) => a.quote)),
           expectedFile: file,
           timeoutMs: 15 * MINUTE,
-          onSpawn: (pid) => {
+          onCost,
+          onSpawn: (pid: number) => {
             state.pid = pid;
             save(attempts, state);
           },
-        });
-        if (written.ok) return { ok: true, workdir, file, hash: hash(join(workdir, file)) };
+        };
+        const written = fix
+          ? await deps.writeFix({ ...options, sourceFile, brief: fixBrief(theCase, agreed[0]!.value, quotes, sourceFile) })
+          : await deps.writeTest({ ...options, brief: testBrief(theCase, agreed[0]!.value, quotes) });
+        if (written.ok) {
+          const files = fix ? [sourceFile, file] : [file];
+          const hashes = Object.fromEntries(files.map((path) => [path, hash(join(workdir, path))]));
+          const done: { [key: string]: Json } = { ok: true, workdir, file, hashes };
+          if (fix) done.fixed = readFileSync(join(workdir, sourceFile), "utf8");
+          return done;
+        }
         state.reason = written.reason;
       } catch (error) {
         state.reason = error instanceof Error ? error.message : String(error);
@@ -279,24 +319,33 @@ export async function runCase({
   async function prove(): Promise<Json> {
     const written = result<Written>("write_test");
     if (!written.ok) return { skipped: "no test was written" };
-    const { workdir, file } = written;
-    // a restart may have left a planted bug behind
-    await git(workdir, "checkout", "--", sourceFile);
+    const { workdir, file, fixed } = written;
+    const path = join(workdir, sourceFile);
+    // a restart may have left a planted bug, or the original source, behind
+    if (fixed === undefined) await git(workdir, "checkout", "--", sourceFile);
+    else writeFileSync(path, fixed);
     // The test runs as code: it must not have rewritten itself or anything else before it is published.
     const untouched = async () => {
       const changed = await changes(workdir, exec);
       return (
-        changed.length === 1 && changed[0]!.path === file && existsSync(join(workdir, file)) &&
-        hash(join(workdir, file)) === written.hash
+        changed.length === Object.keys(written.hashes).length &&
+        changed.every(
+          (c) => Object.hasOwn(written.hashes, c.path) && existsSync(join(workdir, c.path)) &&
+            hash(join(workdir, c.path)) === written.hashes[c.path],
+        )
       );
     };
     const tampered = { proven: false, reason: "running the test changed the working copy" };
     if (!(await untouched())) return tampered;
 
+    if (fixed !== undefined) {
+      const proof = await proveFix(workdir, file, fixed);
+      return (await untouched()) ? proof : tampered;
+    }
+
     const real = await deps.runJest(workdir, file);
     if (!real.passed) return { proven: false, reason: `the test does not pass on the real code: ${real.detail}` };
 
-    const path = join(workdir, sourceFile);
     const original = readFileSync(path, "utf8");
     let caught: string | undefined;
     for (const bug of plantBugsInFile(original, fn.fn)) {
@@ -312,24 +361,52 @@ export async function runCase({
     return caught ? { proven: true, bug: caught } : { proven: false, reason: "no planted bug made the test fail" };
   }
 
+  /** The test must catch the original code, pass with the fix, and the whole suite must still pass. */
+  async function proveFix(workdir: string, file: string, fixed: string): Promise<{ proven: boolean; reason?: string }> {
+    const real = result<RunResult>("run_target");
+    await git(workdir, "checkout", "--", sourceFile);
+    let before: JestResult;
+    try {
+      before = await deps.runJest(workdir, file);
+    } finally {
+      writeFileSync(join(workdir, sourceFile), fixed);
+    }
+    const sameError =
+      real.status === "error" && real.message !== "" && before.failures?.some((m) => m.includes(real.message));
+    if (!before.assertionFailed && !sameError) {
+      return { proven: false, reason: "the test does not fail on the original source" };
+    }
+    const after = await deps.runJest(workdir, file);
+    if (!after.passed) return { proven: false, reason: `the test does not pass with the fix: ${after.detail}` };
+    const suite = await deps.runJest(workdir);
+    if (!suite.passed) return { proven: false, reason: `the test suite does not pass with the fix: ${suite.detail}` };
+    return { proven: true };
+  }
+
   async function open(): Promise<Json> {
     const proof = result<Proof>("prove_test");
     if (!publish) return { skipped: "publishing is off" };
     if (!proof.proven) return { skipped: "the test is not proven" };
-    const { workdir } = result<Written>("write_test");
+    const { workdir, hashes, fixed } = result<Written>("write_test");
+    const fix = fixed !== undefined;
     const agreed = answers().flatMap((a) => (a.status === "answer" ? [a] : []));
+    // JSON escapes newlines, so no value can close its fence
+    const fence = (value: unknown) => ["```json", JSON.stringify(value, null, 2), "```"];
     const body = [
       `Input of \`${fn.fn}\`:`,
-      "```json",
-      JSON.stringify(input, null, 2),
-      "```",
+      ...fence(input),
+      ...(fix ? ["What the code returned:", ...fence(result<RunResult>("run_target"))] : []),
       `Agreed value of \`${fn.field || "the whole result"}\`: \`${JSON.stringify(agreed[0]!.value)}\``,
       "",
       ...agreed.map((a) => `- ${a.model}: "${a.quote.replace(/\s+/g, " ")}"`),
       "",
-      `Planted bug that the test caught: \`${proof.bug}\``,
-      "",
-      "The witnesses agreed and the code matches. That is a clue, not proof.",
+      ...(fix
+        ? ["This changes behaviour. A person must decide. Rashomon will not merge it."]
+        : [
+            `Planted bug that the test caught: \`${proof.bug}\``,
+            "",
+            "The witnesses agreed and the code matches. That is a clue, not proof.",
+          ]),
       "",
       "🤖 Written by Tirion, run by Rashomon on Omega",
     ].join("\n");
@@ -338,8 +415,9 @@ export async function runCase({
       allowedRepo: target.repo,
       workdir,
       branch: `rashomon/${id}`,
-      title: `Rashomon: test ${fn.fn} (${id})`,
+      title: fix ? `Rashomon: possible fix for ${fn.fn} (${id})` : `Rashomon: test ${fn.fn} (${id})`,
       body,
+      files: Object.keys(hashes),
     });
     return { ...pr, headSha: await git(workdir, "rev-parse", "HEAD") };
   }
@@ -358,16 +436,24 @@ export async function runCase({
   }
 
   async function merge(): Promise<Json> {
+    const { outcome } = result<Compared>("compare");
+    if (outcome === "differs") return { skipped: "a fix changes behaviour and is never merged" };
     if (!publish) return { skipped: "publishing is off" };
     if (result<Gate>("gate").status !== "OK") return { skipped: "SonarQube did not pass the pull request" };
     const pr = result<Opened>("open_pr");
+    // Read from git, not from a step file: only a matching case that adds its one test may be merged.
+    const { workdir } = result<Written>("write_test");
+    const committed = await git(workdir, "diff", "--name-status", "--no-renames", target.commit, pr.headSha);
+    if (outcome !== "match" || committed !== `A\t${testFile(id)}`) {
+      throw new Error(`refusing to merge a ${outcome} case that commits: ${committed.slice(0, 500)}`);
+    }
     await deps.mergePr({ repo: target.repo, allowedRepo: target.repo, number: pr.number!, headSha: pr.headSha });
     return { merged: true };
   }
 
   function verdict(): Pick<CaseRecord, "status" | "reason"> {
     const { outcome, odd } = result<Compared>("compare");
-    if (outcome === "differs") return { status: "needs-approval", reason: "the code differs from what the witnesses agreed" };
+    if (outcome === "differs") return { status: "needs-approval", reason: fixVerdict() };
     if (outcome === "split") return { status: "question", reason: "the witnesses disagree" };
     if (outcome === "no-rule") return { status: "gap", reason: "the written rules do not settle the value" };
     if (odd) return { status: "needs-approval", reason: "the code matches, but the result is odd and needs a person" };
@@ -382,6 +468,17 @@ export async function runCase({
     if (sonar !== "OK") return { status: "needs-approval", reason: `the pull request is left open: SonarQube gate ${sonar}` };
     if (!result<{ merged?: boolean }>("merge").merged) return { status: "checked", reason: "publishing is off" };
     return { status: "merged", reason: "the proven test passed SonarQube and was merged" };
+  }
+
+  function fixVerdict(): string {
+    const differs = "the code differs from what the witnesses agreed";
+    const written = result<Written>("write_test");
+    if (written.skipped) return differs;
+    if (!written.ok) return `${differs}; no fix: ${written.reason}`;
+    const proof = result<Proof>("prove_test");
+    if (!proof.proven) return `${differs}; no fix: ${proof.reason}`;
+    if (result<Opened>("open_pr").skipped) return differs;
+    return `${differs}; a person must decide on the possible fix (SonarQube gate ${result<Gate>("gate").status})`;
   }
 
   async function record(): Promise<Json> {
@@ -402,7 +499,8 @@ export async function runCase({
     run_target: async () =>
       deps.runTarget({ modulePath: resolve(targetDir, target.modulePath), fn: fn.fn, input }),
     excerpts: async () => {
-      const all = loadExcerpts(readFileSync(rulesFile, "utf8"), target.rulesFile, fn.fn);
+      // check() made sure there is a rulesFile when no rules were given
+      const all = rules ?? loadExcerpts(readFileSync(resolve(targetDir, target.rulesFile!), "utf8"), target.rulesFile!, fn.fn);
       return dropGiveaways(all, input, result<RunResult>("run_target"), fn.field);
     },
     witness_1: () => witness(0),
