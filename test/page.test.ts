@@ -53,11 +53,15 @@ test("/data is read fresh and a half-written file gives null", async (t) => {
   writeFileSync(join(state, "progress.json"), '{"startedAt":1}');
   writeFileSync(join(state, "cases", "aaa", "outcome.json"), '{"status":"gap"}');
   writeFileSync(join(state, "cases", "bbb", "outcome.json"), '{"status":');
+  writeFileSync(join(state, "cases", "aaa", "source.json"), '{"source":"swarm","team":"team-2"}');
   writeFileSync(join(comparison, "summary.json"), "[1]");
   writeFileSync(join(comparison, "suggestions.jsonl"), '{"swarm":"apart","run":1,"call":1,"input":{"a":1}}\n{"swarm":"ap');
   const data = JSON.parse((await get("/data")).body);
   assert.deepEqual(data.progress, { startedAt: 1 });
-  assert.deepEqual(data.cases, [{ id: "aaa", record: { status: "gap" } }, { id: "bbb", record: null }]);
+  assert.deepEqual(data.cases, [
+    { id: "aaa", record: { status: "gap" }, source: { source: "swarm", team: "team-2" } },
+    { id: "bbb", record: null, source: null },
+  ]);
   assert.deepEqual(data.tests, [{ summary: null, suggestions: [{ swarm: "apart", run: 1, call: 1 }] }]);
 });
 
@@ -170,6 +174,21 @@ test("the night view reads what the night writes", async () => {
   for (const said of ["1 h 0 min", "$1.50 of $10.00", "Checked: 2", "Team team-1: a, money", "next square, team team-1, to a time"]) {
     assert.ok(view.includes(said), said);
   }
+});
+
+test("the page puts the swarm beside the boundary rules and links a case to its team", async () => {
+  const square = { targetId: "a", angle: "money", dry: 0 };
+  const teams = Object.fromEntries([1, 2, 3, 4].map((n) => [`team-${n}`, square]));
+  const side = (cases: number) => ({ cases, matches: 1, disagreements: 0, questions: 2 });
+  const progress = { teams, bySource: { swarm: side(7), boundary: side(3) } };
+  const cases = [{ id: "aaa", record: { status: "gap" }, source: { source: "swarm", team: "team-3", why: "a reason" } }];
+  const byId = await render({ functions: [], angles: [], tests: [], progress, cases, report: null });
+  const tonight = byId("tonight").text;
+  for (const said of ["Team team-1: a", "Team team-4: a", "Swarm Boundary rules", "cases 7 3"]) {
+    assert.ok(tonight.includes(said), `${said} in ${tonight}`);
+  }
+  assert.ok(byId("tonight").find("side-team-3"));
+  assert.match(byId("cases").text, /Found by +team team-3 +: a reason/);
 });
 
 test("page.html writes no markup from text and loads nothing from outside", () => {

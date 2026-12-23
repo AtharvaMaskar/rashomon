@@ -20,6 +20,20 @@ const link = (url: string | undefined) =>
 const real = (record: CaseRecord) =>
   !record.real ? "nothing" : record.real.status === "value" ? quoted(record.real.value) : quoted(record.real);
 
+/** What the swarm's cases and the boundary rules' cases gave, side by side. */
+export function tally(results: NightState["results"]) {
+  const of = (source: "swarm" | "boundary") => {
+    const mine = results.filter((r) => r.origin.source === source);
+    return {
+      cases: mine.length,
+      matches: mine.filter((r) => r.outcome === "match").length,
+      disagreements: mine.filter((r) => r.outcome === "differs").length,
+      questions: mine.filter((r) => r.status === "question").length,
+    };
+  };
+  return { swarm: of("swarm"), boundary: of("boundary") };
+}
+
 export function writeReport(
   state: NightState,
   records: CaseRecord[],
@@ -40,7 +54,7 @@ export function writeReport(
   const head = (r: NightState["results"][number]) => {
     const record = byId.get(r.id);
     const what = record ? ` ${record.case.fn} ${quoted(record.case.input)}` : "";
-    return `- case ${r.id} (${r.targetId}, from ${r.source})${what}`;
+    return `- case ${r.id} (${r.targetId}, from ${r.origin.team ?? r.origin.source})${what}`;
   };
   const list = (lines: string[]) => (lines.length ? lines : ["Nothing."]);
 
@@ -79,6 +93,11 @@ export function writeReport(
   const elapsed = ((state.finishedAt ?? state.startedAt) - state.startedAt) / 1000;
   const hours = Math.max(0, elapsed - gapSeconds) / 3600;
 
+  const sides = tally(state.results);
+  const compared = (["cases", "matches", "disagreements", "questions"] as const).map(
+    (key) => `| ${key} | ${sides.swarm[key]} | ${sides.boundary[key]} |`,
+  );
+
   return [
     "# Rashomon night report",
     "",
@@ -113,6 +132,11 @@ export function writeReport(
     `- hours really running: ${hours.toFixed(2)}`,
     `- restarts: ${restarts.length}, gaps of ${Math.round(gapSeconds)} seconds in total`,
     `- cases: ${state.results.length}`,
+    "",
+    "| | Swarm | Boundary rules |",
+    "| --- | --- | --- |",
+    ...compared,
+    "",
     `- repeats caught: ${events("repeat").length}`,
     `- teams moved for repeats: ${events("move").length}`,
     `- spend: ${money}`,

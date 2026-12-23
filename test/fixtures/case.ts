@@ -59,11 +59,11 @@ export const effects = (root: string): string[] => {
   return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
 };
 
-/** Each call adds a line to the effects file; the one named `hang` then never returns. */
+/** Each call adds a line to the effects file; those named in `hang` (comma separated) never return. */
 export function fakes(root: string, hang?: string): Deps {
   const effect = async (line: string) => {
     appendFileSync(join(root, "effects"), `${line}\n`);
-    if (line === hang) await new Promise(() => setInterval(() => {}, 1000));
+    if (hang?.split(",").includes(line)) await new Promise(() => setInterval(() => {}, 1000));
   };
   const pr = { number: 7, state: "OPEN", url: "https://github.com/me/fork/pull/7" };
   return {

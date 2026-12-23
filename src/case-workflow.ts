@@ -732,10 +732,21 @@ export async function runCase({
     );
   }
 
+  // The steps run in order, except that the three witnesses run at the same time and compare waits for all of them.
+  const witnesses: Step[] = ["witness_1", "witness_2", "witness_3"];
+  const chain = STEPS.filter((name) => !witnesses.includes(name));
+  const edges = chain.slice(1).flatMap((target, i) => {
+    const source = chain[i]!;
+    const pairs: [Step, Step][] = source === "excerpts"
+      ? witnesses.flatMap((w): [Step, Step][] => [[source, w], [w, target]])
+      : [[source, target]];
+    return pairs.map(([from, to]) => ({ id: `${from}-${to}`, source: from, target: to }));
+  });
   const { workflow } = defineWorkflow({
     id: "rashomon-case",
     name: "Rashomon case",
     steps: STEPS.map((name) => toolStep(name, name)),
+    edges,
   });
   const runner = new AgentWorkflowRunner({
     runtime: new OmegaRuntime({ tools, providers: new ProviderRegistry() }),
@@ -743,11 +754,12 @@ export async function runCase({
     journal: false,
     superstepBudget: "per-invocation",
     onEvent: (event) => {
-      if (event.kind === "workflow.checkpointed") save(at("checkpoint"), event.checkpoint);
+      if (event.kind === "workflow.checkpointed") save(at("checkpoint-2"), event.checkpoint);
     },
   });
 
-  const checkpoint = load<AgentWorkflowCheckpoint>(at("checkpoint"));
+  // "-2": a checkpoint of the earlier, unbranched graph is ignored; the step files still spare every finished step.
+  const checkpoint = load<AgentWorkflowCheckpoint>(at("checkpoint-2"));
   if (checkpoint) note("resume", { phase: checkpoint.phase, next: checkpoint.nextNodeIds });
   const run = checkpoint
     ? await runner.resume(workflow, { input: checkpoint.state.input }, { checkpoint })

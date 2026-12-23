@@ -323,6 +323,26 @@ function eventText(event) {
   return [what, ...rest].join(", ");
 }
 
+function bySource(sides) {
+  return table(["", "Swarm", "Boundary rules"], ["cases", "matches", "disagreements", "questions"].map((key) =>
+    row([key, str(num(obj(sides.swarm)[key]) ?? "-"), str(num(obj(sides.boundary)[key]) ?? "-")])));
+}
+
+/** Where a case came from; a team's name leads to that team on the Tonight view. */
+function foundBy(source) {
+  const { source: from, team, why } = obj(source);
+  if (from === "boundary") return el("span", { class: "note" }, "Found by the boundary rules");
+  if (from !== "swarm" || !Object.hasOwn(obj(obj(data.progress).teams), str(team))) return null;
+  const go = (e) => {
+    e.preventDefault();
+    location.hash = "tonight";
+    show();
+    byId(`side-${team}`)?.focus();
+  };
+  return el("span", { class: "note" }, "Found by ", el("a", { href: "#tonight", onclick: go }, `team ${team}`),
+    why ? `: ${str(why)}` : null);
+}
+
 function drawTonight() {
   const p = obj(data.progress);
   if (!data.progress) return fill("tonight", el("h1", null, "Tonight"), el("p", { class: "note" }, "No night has been recorded yet."));
@@ -350,8 +370,9 @@ function drawTonight() {
     ]),
     el("h2", null, "Map"),
     regionMap(count, marks),
-    teams.length ? el("ul", { class: "plain" }, teams.map(([name, team]) =>
-      el("li", null, `Team ${name}: ${str(obj(team).targetId)}, ${str(obj(team).angle)}; tries without a new region: ${str(obj(team).dry ?? "-")}`))) : null,
+    teams.length ? [el("h2", null, "Teams"), el("ul", { class: "plain" }, teams.map(([name, team]) =>
+      el("li", { id: `side-${name}`, tabindex: "-1" }, `Team ${name}: ${str(obj(team).targetId)}, ${str(obj(team).angle)}; tries without a new region: ${str(obj(team).dry ?? "-")}`)))] : null,
+    p.bySource ? [el("h2", null, "Swarm and boundary rules"), bySource(obj(p.bySource))] : null,
     el("h2", null, "Last events"),
     events.length
       ? el("ul", { class: "plain" }, events.slice().reverse().map((e) => el("li", null, `${clock(obj(e).at || "")} ${eventText(e)}`)))
@@ -402,7 +423,7 @@ function drawCases() {
     el("h1", null, "Cases"),
     el("div", { class: "bar" }, el("label", { for: "filter" }, "Status"), chooser, el("span", null, `${shown.length} of ${all.length}`)),
     shown.length
-      ? el("ul", { class: "plain" }, shown.map(({ id, record }) => {
+      ? el("ul", { class: "plain" }, shown.map(({ id, record, source }) => {
           const r = obj(record);
           const open = openCase === id;
           const title = record
@@ -410,6 +431,7 @@ function drawCases() {
             : `Record unreadable (${id})`;
           return el("li", null,
             el("button", { type: "button", class: "case", id: `case-${id}`, "aria-expanded": String(open), onclick: () => { openCase = open ? "" : id; drawCases(); } }, title),
+            foundBy(source),
             open && record ? detail(r) : null);
         }))
       : el("p", { class: "note" }, "No cases to show."),
