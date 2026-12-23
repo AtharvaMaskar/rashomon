@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ANGLES, coverage, newMap, record, regionKey, type MapState } from "../src/map.ts";
+import { ANGLES, coverage, moveTeam, newMap, nextSquare, record, regionKey, type MapState } from "../src/map.ts";
 import { HMRC } from "../src/targets/hmrc.ts";
 
 const target = HMRC.find((t) => t.id === "calculateIncomeTax")!;
@@ -49,6 +49,28 @@ test("the fifth repeat moves the team to an unheld, least-tried square", () => {
   assert.deepEqual(moved?.from, { targetId: first, angle: "money" });
   assert.deepEqual(moved?.to, { targetId: first, angle: "people" });
   assert.deepEqual(after.teams.red, { targetId: first, angle: "people", dry: 0 });
+});
+
+test("nextSquare prefers few tries, then a less tried function, then a free function, and skips held squares", () => {
+  const three = HMRC.slice(0, 3);
+  const third = three[2]!.id;
+  let state = newMap(["red", "blue"], three);
+  // Nothing tried: no other team is on red's own function, so its next angle comes first in the fixed order.
+  assert.deepEqual(nextSquare(state, "red"), { targetId: first, angle: "time" });
+  // Blue is on the second function, so from the third red goes back to the first.
+  assert.deepEqual(nextSquare(moveTeam(state, "red", { targetId: third, angle: "money" }), "red"), { targetId: first, angle: "money" });
+  state = record(state, { team: "blue", targetId: third, angle: "order", key: null, at: 0 }).state;
+  // The third function now has a try, so an untried one wins although blue is on it; blue's square is skipped.
+  state = moveTeam(state, "blue", { targetId: first, angle: "time" });
+  assert.deepEqual(nextSquare(state, "red"), { targetId: second, angle: "money" });
+  const moved = moveTeam(state, "red", { targetId: first, angle: "people" });
+  assert.deepEqual(moved.teams.red, { targetId: first, angle: "people", dry: 0 });
+  assert.equal(state.teams.red!.angle, "money");
+});
+
+test("nextSquare stays when every other square is held", () => {
+  const state = newMap(["a", "b", "c", "d"], [target]);
+  assert.deepEqual(nextSquare(state, "b"), { targetId: target.id, angle: "time" });
 });
 
 test("a restored state gives the same next result", () => {

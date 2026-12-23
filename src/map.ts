@@ -50,6 +50,35 @@ export function newMap(teams: string[], targets: TargetFn[]): MapState {
   return state;
 }
 
+/** The least tried square no other team holds, other than the team's own. Stays when there is none. */
+export function nextSquare(state: MapState, team: string): Square {
+  const holder = state.teams[team];
+  if (!holder) throw new Error(`unknown team: ${team}`);
+  const others = Object.entries(state.teams).flatMap(([other, square]) => (other === team ? [] : [square]));
+  const held = new Set([holder, ...others].map(name));
+  const busy = new Set(others.map((s) => s.targetId));
+  const tries = (s: Square) => state.squares[name(s)]?.tries ?? 0;
+  const ofFunction = (targetId: string) => ANGLES.reduce((sum, angle) => sum + tries({ targetId, angle }), 0);
+  // The sort is stable, so remaining ties keep the order of targets then angles.
+  const best = allSquares(state.targetIds)
+    .filter((s) => !held.has(name(s)))
+    .sort(
+      (a, b) =>
+        tries(a) - tries(b) ||
+        ofFunction(a.targetId) - ofFunction(b.targetId) ||
+        Number(busy.has(a.targetId)) - Number(busy.has(b.targetId)),
+    )[0];
+  const { targetId, angle } = best ?? holder;
+  return { targetId, angle };
+}
+
+export function moveTeam(state: MapState, team: string, { targetId, angle }: Square): MapState {
+  const next = structuredClone(state);
+  if (!next.teams[team]) throw new Error(`unknown team: ${team}`);
+  next.teams[team] = { targetId, angle, dry: 0 };
+  return next;
+}
+
 export function record(
   state: MapState,
   { team, targetId, angle, key, at }: Square & { team: string; key: string | null; at: string | number },

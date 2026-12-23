@@ -1,17 +1,24 @@
-// Compares two swarm designs: "apart" (ours, moved by the map) and "together" (shares everything, moves itself).
+// Compares two swarm designs out of "apart" (ours, moved by the map when stuck), "guided" (ours, sees all inputs,
+// moved after every call) and "together" (shares everything, moves itself).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isObject } from "./boundaries.ts";
-import { ANGLES, newMap, record, regionKey, type Angle, type MapState, type Square } from "./map.ts";
+import { ANGLES, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState, type Square } from "./map.ts";
 import { loadExcerpts } from "./rules.ts";
 import { createScout } from "./scout.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
 
-const SWARMS = ["apart", "together"] as const;
+const SWARMS = ["apart", "together", "guided"] as const;
 type Swarm = (typeof SWARMS)[number];
+const FIRST_TEST: Swarm[] = ["apart", "together"];
+const NAMES: Record<Swarm, string> = {
+  apart: "apart (ours, first design)",
+  together: "together (ordinary)",
+  guided: "guided (ours, second design)",
+};
 const TEAMS = ["red", "green", "blue"];
 const CALLS = 20;
 const RUNS = 3;
@@ -88,7 +95,13 @@ function apply(
     if (!moved) state.tried[team]!.push(text);
     return result.isNew;
   });
-  if (swarm === "apart") {
+  if (swarm === "guided") {
+    // record() may have moved the team within this call; choose from the square the call was made on.
+    state.map = moveTeam(state.map, team, { targetId, angle });
+    const to = nextSquare(state.map, team);
+    state.map = moveTeam(state.map, team, to);
+    state.at[team] = to;
+  } else if (swarm === "apart") {
     const holder = state.map.teams[team]!;
     // The rest of the call was made on the old square, so it does not count against the new one.
     if (moved) holder.dry = 0;
@@ -115,6 +128,7 @@ export async function basinRun({
   targets = HMRC,
   calls = CALLS,
   runs = RUNS,
+  designs = FIRST_TEST,
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 }: {
   out: string;
@@ -124,11 +138,14 @@ export async function basinRun({
   targets?: TargetFn[];
   calls?: number;
   runs?: number;
+  designs?: Swarm[];
   sleep?: (ms: number) => Promise<unknown>;
 }) {
   mkdirSync(out, { recursive: true });
   const file = join(out, "suggestions.jsonl");
   const lines = loadLines(file);
+  // Otherwise another comparison's summary would be overwritten and its calls passed off as fresh ones.
+  if (lines.some((l) => !designs.includes(l.swarm))) throw new Error("the out folder holds another comparison");
 
   async function runSwarm(swarm: Swarm) {
     for (let run = 1; run <= runs; run++) {
@@ -154,6 +171,8 @@ export async function basinRun({
           rules: rules(target),
           code: code(target),
           tried: [...state.tried[team]!],
+          // Each shared line is "team | angle | function input"; only the last part is passed on.
+          triedByAll: swarm === "guided" ? state.shared.map((line) => line.split(" | ").slice(2).join(" | ")) : undefined,
           shared: swarm === "together" ? sharedText(targets, state.shared) : undefined,
         };
 
@@ -170,7 +189,7 @@ export async function basinRun({
               ...args,
               onInvalid: (bad) => invalid.push({ input: bad.input, key: null }),
               onNext: (square) => {
-                if (targets.some((t) => t.id === square.targetId)) next = square;
+                if (args.shared !== undefined && targets.some((t) => t.id === square.targetId)) next = square;
               },
             });
             found = [...invalid, ...valid.map(({ input }) => ({ input, key: regionKey(target, input) }))];
@@ -194,8 +213,9 @@ export async function basinRun({
     }
   }
 
-  await Promise.all(SWARMS.map(runSwarm));
-  const summary = { callsPerRun: calls, runsPerSwarm: runs, ...summarise(lines.filter((l) => l.run <= runs && l.call <= calls)) };
+  await Promise.all(designs.map(runSwarm));
+  const counted = lines.filter((l) => l.run <= runs && l.call <= calls);
+  const summary = { callsPerRun: calls, runsPerSwarm: runs, ...summarise(counted, designs) };
   writeFileSync(join(out, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   writeFileSync(join(out, "summary.md"), toMarkdown(summary));
   return summary;
@@ -208,6 +228,7 @@ const MEASURES = [
   ["squares", "squares touched"],
   ["repeatShare", "share of repeats"],
   ["topFunctionShare", "share in the most used function"],
+  ["functions", "functions visited"],
 ] as const;
 type Measures = Record<(typeof MEASURES)[number][0], number>;
 
@@ -223,10 +244,11 @@ function measure(lines: Line[]): Measures {
     squares: new Set(suggestions.map((s) => `${s.targetId}|${s.angle}`)).size,
     repeatShare: valid.length ? valid.filter((s) => !s.isNew).length / valid.length : 0,
     topFunctionShare: suggestions.length ? Math.max(...perFunction.values()) / suggestions.length : 0,
+    functions: perFunction.size,
   };
 }
 
-export function summarise(lines: Line[]) {
+export function summarise(lines: Line[], designs: Swarm[] = FIRST_TEST) {
   const of = (swarm: Swarm) => {
     const mine = lines.filter((l) => l.swarm === swarm);
     const runs = [...new Set(mine.map((l) => l.run))]
@@ -237,33 +259,31 @@ export function summarise(lines: Line[]) {
     ) as Measures;
     return { mean, runs };
   };
-  const swarms = { apart: of("apart"), together: of("together") };
-  const successful = (swarm: Swarm) => swarms[swarm].runs.reduce((sum, r) => sum + r.calls, 0);
-  const status = successful("apart") === successful("together") ? "complete" : "incomplete";
+  const swarms: Partial<Record<Swarm, ReturnType<typeof of>>> = Object.fromEntries(designs.map((d) => [d, of(d)]));
+  const successful = designs.map((d) => swarms[d]!.runs.reduce((sum, r) => sum + r.calls, 0));
+  const status = new Set(successful).size === 1 ? "complete" : "incomplete";
   return { status, swarms };
 }
 
 export function toMarkdown(summary: ReturnType<typeof summarise> & { callsPerRun: number; runsPerSwarm: number }): string {
-  const { apart, together } = summary.swarms;
+  const designs = Object.keys(summary.swarms) as Swarm[];
   const show = (n: number, name: string) => (name.endsWith("Share") ? `${(n * 100).toFixed(1)}%` : String(Math.round(n * 100) / 100));
-  const [a, t] = [apart.mean.regions, together.mean.regions];
-  const verdict =
-    a === t
-      ? `Neither swarm reached more regions on average: both reached ${show(a, "regions")}.`
-      : `The "${a > t ? "apart" : "together"}" swarm (${a > t ? "ours" : "ordinary"}) reached more regions on average: ${show(Math.max(a, t), "regions")} against ${show(Math.min(a, t), "regions")}.`;
-  const rows = (["apart", "together"] as const).flatMap((swarm) => {
-    const { mean, runs } = summary.swarms[swarm];
-    return [...runs.map((r) => [swarm, `run ${r.run}`, r] as const), [swarm, "mean", mean] as const].map(
+  const both = (measure: keyof Measures) => designs.map((d) => show(summary.swarms[d]!.mean[measure], measure)).join(" and ");
+  const result = `On average, ${designs.map((d) => NAMES[d]).join(" and ")} reached ${both("regions")} different regions, had ${both("repeatShare")} repeats and visited ${both("functions")} functions, in that order.`;
+  const rows = designs.flatMap((swarm) => {
+    const { mean, runs } = summary.swarms[swarm]!;
+    const name = NAMES[swarm];
+    return [...runs.map((r) => [name, `run ${r.run}`, r] as const), [name, "mean", mean] as const].map(
       ([name, run, values]) => `| ${name} | ${run} | ${MEASURES.map(([m]) => show(values[m], m)).join(" | ")} |`,
     );
   });
   return [
-    "# Apart against together",
+    `# ${designs.map((d) => d[0]!.toUpperCase() + d.slice(1)).join(" against ")}`,
     `${TEAMS.length} teams, ${summary.callsPerRun} calls per swarm per run, ${summary.runsPerSwarm} runs of each swarm.`,
     ...(summary.status === "incomplete"
       ? ["**This comparison is incomplete: the two swarms ended with different numbers of successful calls.**"]
       : []),
-    `${verdict} Three runs are a demonstration, not statistical proof. The region measure is also what our swarm uses to notice repeats, so read it beside the other measures.`,
+    `${result} Three runs are a demonstration, not statistical proof.${designs.includes("apart") ? " The region measure is also what our swarm uses to notice repeats, so read it beside the other measures." : ""}`,
     [
       `| swarm | run | ${MEASURES.map(([, label]) => label).join(" | ")} |`,
       `|---|---|${"---|".repeat(MEASURES.length)}`,
@@ -293,13 +313,23 @@ export function rulesFor(target: TargetFn): string {
 
 async function main() {
   const { values } = parseArgs({
-    options: { "target-src": { type: "string" }, out: { type: "string" }, calls: { type: "string" }, runs: { type: "string" } },
+    options: {
+      "target-src": { type: "string" },
+      out: { type: "string" },
+      calls: { type: "string" },
+      runs: { type: "string" },
+      designs: { type: "string" },
+    },
   });
+  const designs = (values.designs?.split(",") ?? FIRST_TEST) as Swarm[];
   const src = values["target-src"];
   const calls = Number(values.calls ?? CALLS);
   const runs = Number(values.runs ?? RUNS);
-  if (!src || !values.out || ![calls, runs].every((n) => Number.isInteger(n) && n > 0)) {
-    throw new Error("usage: node src/basin-run.ts --target-src <folder> --out <folder> [--calls n] [--runs n]");
+  const twoDesigns = designs.length === 2 && designs[0] !== designs[1] && designs.every((d) => SWARMS.includes(d));
+  if (!src || !values.out || !twoDesigns || ![calls, runs].every((n) => Number.isInteger(n) && n > 0)) {
+    throw new Error(
+      `usage: node src/basin-run.ts --target-src <folder> --out <folder> [--calls n] [--runs n] [--designs a,b of ${SWARMS.join("|")}]`,
+    );
   }
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
@@ -317,6 +347,7 @@ async function main() {
     rules: rulesFor,
     calls,
     runs,
+    designs,
   });
   console.log(`${summary.status}: wrote ${join(values.out, "summary.md")}`);
 }

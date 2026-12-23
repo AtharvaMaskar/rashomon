@@ -50,6 +50,13 @@ test("the prompt has no shared section unless given", () => {
   assert.ok(buildScoutPrompt({ ...args, shared: "from others" }).includes("## shared\nfrom others"));
 });
 
+test("inputs tried by every team replace the team's own list", () => {
+  const prompt = buildScoutPrompt({ ...args, triedByAll: ["from anyone"] });
+  assert.ok(prompt.includes("## Already tried by every team\nfrom anyone"));
+  assert.ok(!prompt.includes("month 1"));
+  assert.ok(buildScoutPrompt({ ...args, triedByAll: [] }).includes("## Already tried by every team\n(nothing yet)"));
+});
+
 test("next is passed on only with shared and only when it is on the known list", async () => {
   const good = { targetId: target.id, angle: "order" };
   const run = async (next: object | undefined, shared?: string) => {
