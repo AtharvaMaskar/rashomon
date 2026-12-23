@@ -1,5 +1,5 @@
 import { exec, type Exec } from "./exec.ts";
-import { changes, pickEnv } from "./tirion.ts";
+import { changes, GIT_SAFE, pickEnv } from "./tirion.ts";
 
 export type Pr = { number: number; state: string; url: string };
 type Guard = { allowedRepo: string; run?: Exec };
@@ -10,7 +10,7 @@ function checkRepo(repo: string, allowedRepo: string): void {
 
 function call(run: Exec, command: "git" | "gh", args: string[], cwd: string) {
   const env = pickEnv("PATH", "HOME", "TMPDIR", "LANG", "XDG_CONFIG_HOME", "SSH_AUTH_SOCK", "GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN");
-  return run(command, args, { cwd, env, timeoutMs: 120_000 });
+  return run(command, command === "git" ? [...GIT_SAFE, ...args] : args, { cwd, env, timeoutMs: 120_000 });
 }
 
 async function must(run: Exec, command: "git" | "gh", args: string[], cwd: string): Promise<string> {
@@ -72,6 +72,100 @@ export async function openPrOnce({
   const pr = await findPr(repo, branch, { allowedRepo, run });
   if (!pr) throw new Error(`no pull request after gh pr create: ${created.stderr.slice(0, 500)}`);
   return pr;
+}
+
+export type PrFacts = {
+  state: string;
+  baseRefName: string;
+  headRefOid: string;
+  files: { path: string; deletions: number }[];
+};
+type PrRef = Guard & { repo: string; number: number };
+
+async function view({ repo, number, allowedRepo, run = exec }: PrRef, fields: string): Promise<any> {
+  checkRepo(repo, allowedRepo);
+  if (!Number.isInteger(number) || number <= 0) throw new Error("bad pull request number");
+  const args = ["pr", "view", String(number), "--repo", repo, "--json", fields];
+  return JSON.parse(await must(run, "gh", args, process.cwd()));
+}
+
+export async function viewPr(ref: PrRef): Promise<PrFacts> {
+  const data = await view(ref, "files,headRefOid,baseRefName,state");
+  const valid =
+    typeof data?.state === "string" && typeof data.baseRefName === "string" && typeof data.headRefOid === "string" &&
+    Array.isArray(data.files) &&
+    data.files.every((file: any) => typeof file?.path === "string" && Number.isInteger(file.deletions));
+  if (!valid) throw new Error("unexpected answer from gh pr view");
+  return data;
+}
+
+/** Throws unless the pull request only adds lines to the one expected file, into main, at the expected commit. */
+export function checkPr(facts: PrFacts, file: string, headSha: string): "OPEN" | "MERGED" {
+  const { state, baseRefName, headRefOid, files } = facts;
+  const refuse = (why: string): never => {
+    throw new Error(`refusing to merge: ${why.slice(0, 300)}`);
+  };
+  if (files.length !== 1 || files[0]!.path !== file) refuse(`it changes ${files.map((f) => f.path).join(", ")}`);
+  if (files[0]!.deletions !== 0) refuse("it deletes lines");
+  if (baseRefName !== "main") refuse(`its base is ${baseRefName}`);
+  if (headRefOid !== headSha) refuse(`its head is ${headRefOid}`);
+  if (state !== "OPEN" && state !== "MERGED") refuse(`it is ${state}`);
+  return state as "OPEN" | "MERGED";
+}
+
+export type Checks = { status: "passed" | "none" } | { status: "failed" | "timeout"; reason: string };
+
+function readCheck(check: any): { name: string; state: "passed" | "failed" | "pending" } {
+  // a commit status has context and state; a check run has name, status and conclusion
+  const name = check?.name ?? check?.context;
+  if (typeof name !== "string") throw new Error("unexpected check from gh pr view");
+  const result = check.state ?? (check.status === "COMPLETED" ? check.conclusion : "PENDING");
+  const state = ["SUCCESS", "NEUTRAL", "SKIPPED"].includes(result)
+    ? "passed"
+    : ["PENDING", "EXPECTED"].includes(result) ? "pending" : "failed";
+  return { name, state };
+}
+
+/**
+ * Waits for the pull request's checks. "none": nothing but SonarQube appeared, so CI is not enabled.
+ * A pass is only believed after the grace period too, so that a check which registers late is not missed.
+ */
+export async function waitForChecks({
+  timeoutMs = 10 * 60_000,
+  graceMs = 90_000,
+  sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ...ref
+}: PrRef & { timeoutMs?: number; graceMs?: number; sleep?: (ms: number) => Promise<unknown> }): Promise<Checks> {
+  checkRepo(ref.repo, ref.allowedRepo);
+  const start = Date.now();
+  let slept = 0;
+  let seen = false;
+  for (;;) {
+    let checks: ReturnType<typeof readCheck>[] | undefined;
+    try {
+      const rollup = (await view(ref, "statusCheckRollup"))?.statusCheckRollup;
+      if (Array.isArray(rollup)) checks = rollup.map(readCheck);
+    } catch {
+      // gh or the network failed: ask again until the time limit
+    }
+    // counting the sleeps too keeps the limit true when sleep is replaced
+    const elapsed = Math.max(Date.now() - start, slept);
+    if (checks) {
+      const failed = checks.find((check) => check.state === "failed");
+      if (failed) return { status: "failed", reason: `the check "${failed.name.slice(0, 100)}" failed` };
+      seen ||= checks.some((check) => !/sonar/i.test(check.name));
+      if (elapsed >= graceMs) {
+        if (!seen) return { status: "none" };
+        if (checks.length && checks.every((check) => check.state === "passed")) return { status: "passed" };
+      }
+    }
+    if (elapsed >= timeoutMs) {
+      return { status: "timeout", reason: `the checks did not finish within ${timeoutMs / 60_000} minutes` };
+    }
+    const wait = Math.min(10_000, timeoutMs - elapsed);
+    await sleep(wait);
+    slept += wait;
+  }
 }
 
 export async function mergePr({

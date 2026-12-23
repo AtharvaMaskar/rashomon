@@ -9,8 +9,11 @@ export function pickEnv(...names: string[]): Record<string, string> {
   return Object.fromEntries(names.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]!]])));
 }
 
+/** Put before every git command of ours, so nothing planted in a repository's configuration or hooks runs. */
+export const GIT_SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+
 async function git(workdir: string, args: string[], run: Exec): Promise<string> {
-  const result = await run("git", args, { cwd: workdir, env: pickEnv("PATH", "HOME", "TMPDIR", "LANG"), timeoutMs: 60_000 });
+  const result = await run("git", [...GIT_SAFE, ...args], { cwd: workdir, env: pickEnv("PATH", "HOME", "TMPDIR", "LANG"), timeoutMs: 60_000 });
   if (result.code !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr.slice(0, 500)}`);
   return result.stdout;
 }
@@ -171,16 +174,16 @@ ${data}
 `;
 }
 
-/** Kills the process group of a Tirion run left over from before a crash. */
-export async function stopLeftover(pid: number, run: Exec = exec): Promise<boolean> {
+/** Kills the process group of a run left over from before a crash, if its command line contains `mark`. */
+export async function stopLeftover(pid: number, run: Exec = exec, mark = "tirion"): Promise<boolean> {
   if (!Number.isInteger(pid) || pid <= 1) return false;
   const ps = await run("ps", ["-ww", "-o", "command=", "-p", String(pid)], {
     cwd: "/",
     env: pickEnv("PATH"),
     timeoutMs: 10_000,
   });
-  // ponytail: a reused pid whose command line merely mentions "tirion" would be killed too
-  if (ps.code !== 0 || !ps.stdout.includes("tirion")) return false;
+  // ponytail: a reused pid whose command line merely mentions the mark would be killed too
+  if (ps.code !== 0 || !ps.stdout.includes(mark)) return false;
   try {
     process.kill(-pid, "SIGKILL");
     return true;

@@ -1,9 +1,9 @@
 // Adapted from references/omega/examples/cookbook/39-crash-safe-workflow/index.mjs @ 7a8d395b (Apache-2.0)
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { tmpdir, userInfo } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
   AgentWorkflowRunner,
@@ -16,16 +16,16 @@ import {
   type AgentWorkflowCheckpoint,
 } from "@future-agi/omega-core";
 import { caseId } from "./case-id.ts";
-import { decide, isOdd } from "./compare.ts";
+import { decide, isOdd, pick, same } from "./compare.ts";
 import { exec, type Exec } from "./exec.ts";
-import { mergePr, openPrOnce, type Pr } from "./github.ts";
+import { checkPr, mergePr, openPrOnce, viewPr, waitForChecks, type Pr } from "./github.ts";
 import { log } from "./log.ts";
-import { plantBugsInFile } from "./planted-bug.ts";
+import { buildMutant, plantBugsInFile } from "./planted-bug.ts";
 import { dropGiveaways, loadExcerpts } from "./rules.ts";
 import { runTarget } from "./run-target.ts";
 import { waitForGate } from "./sonar.ts";
 import {
-  changes, fixBrief, pickEnv, stopLeftover, testBrief, testFile, writeFix, writeTest, type Cost,
+  changes, fixBrief, GIT_SAFE, pickEnv, stopLeftover, testBrief, testFile, writeFix, writeTest, type Cost,
 } from "./tirion.ts";
 import type { Case, Excerpt, Json, Outcome, RunResult, WitnessAnswer, WitnessRequest } from "./types.ts";
 import { WITNESSES, createWitnesses } from "./witness.ts";
@@ -43,15 +43,23 @@ export type Fn = { fn: string; signature: string; sourceFile: string; field: str
 /** `failures` holds the failed tests' messages, only when jest ran to the end and failed. */
 export type JestResult = { passed: boolean; assertionFailed: boolean; detail: string; failures?: string[] };
 
+export type JestLimits = { timeoutMs?: number; onSpawn?: (pid: number) => void };
+
 export type Deps = {
   ask: (index: number, request: WitnessRequest) => Promise<WitnessAnswer>;
   runTarget: typeof runTarget;
   writeTest: typeof writeTest;
   writeFix: typeof writeFix;
   /** Without a file, the target's whole suite runs. */
-  runJest: (workdir: string, file?: string) => Promise<JestResult>;
+  runJest: (workdir: string, file?: string, limits?: JestLimits) => Promise<JestResult>;
+  format: (workdir: string, files: string[]) => Promise<void>;
+  /** Returns the module path to run for a planted bug. */
+  buildMutant: typeof buildMutant;
+  stopLeftover: typeof stopLeftover;
   openPrOnce: typeof openPrOnce;
   waitForGate: typeof waitForGate;
+  viewPr: typeof viewPr;
+  waitForChecks: typeof waitForChecks;
   mergePr: typeof mergePr;
 };
 
@@ -73,21 +81,89 @@ type Step = (typeof STEPS)[number];
 
 const MINUTE = 60_000;
 
-/** Runs the given test file, or the whole suite, with the target's own jest, with the network denied. */
-export async function runJest(workdir: string, file?: string, run: Exec = exec): Promise<JestResult> {
+/** Inside the work copy, only while a planted bug is tried. */
+const BUILT = ".rashomon-built";
+
+function realPath(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * Runs a tool of the target under sandbox-exec (macOS only): no network, no Mach services, writes only in `temp` and
+ * the `writable` files, and of the home folder only the work copy and Node's installation folder are readable.
+ */
+function sandboxed(
+  run: Exec,
+  { workdir, temp, writable = [], command, timeoutMs, onSpawn }:
+    { workdir: string; temp: string; writable?: string[]; command: string[]; timeoutMs: number; onSpawn?: (pid: number) => void },
+) {
+  const home = realPath(userInfo().homedir);
+  const node = realPath(process.execPath);
+  const install = dirname(dirname(node));
+  const params: Record<string, string> = {
+    HOME: home,
+    WORK: realPath(workdir),
+    TEMP: realPath(temp),
+    // never open up the whole home folder
+    NODE: `${home}${sep}`.startsWith(join(install, sep)) ? node : install,
+  };
+  writable.forEach((file, i) => (params[`FILE${i}`] = join(params.WORK!, file)));
+  const files = writable.map((_file, i) => ` (literal (param "FILE${i}"))`).join("");
+  // Later rules win. Metadata stays readable because Node stats every parent folder to resolve a path.
+  const profile = `(version 1)
+(allow default)
+(deny network*)
+(deny mach-lookup)
+(deny signal)
+(allow signal (target same-sandbox))
+(deny file-write*)
+(allow file-write* (subpath (param "TEMP")) (literal "/dev/null")${files})
+(deny file-read* (subpath (param "HOME")))
+(allow file-read-metadata)
+(allow file-read* (subpath (param "WORK")) (subpath (param "TEMP")) (subpath (param "NODE")))`;
+  const defines = Object.entries(params).flatMap(([key, value]) => ["-D", `${key}=${value}`]);
+  // the tools start with `env node`: that must be this Node, the one the profile lets them read
+  const PATH = `${dirname(node)}:${process.env.PATH ?? ""}`;
+  const env = { ...pickEnv("LANG"), PATH, HOME: temp, TMPDIR: temp };
+  return run("/usr/bin/sandbox-exec", ["-p", profile, ...defines, ...command], { cwd: workdir, env, timeoutMs, onSpawn });
+}
+
+/** Runs the target's own prettier, if it has one, on the given files. */
+export async function format(workdir: string, files: string[], run: Exec = exec): Promise<void> {
+  const prettier = join(workdir, "node_modules/.bin/prettier");
+  if (!existsSync(prettier)) return;
+  const temp = await mkdtemp(join(tmpdir(), "rashomon-format-"));
+  try {
+    const command = [prettier, "--write", "--", ...files];
+    const ran = await sandboxed(run, { workdir, temp, writable: files, command, timeoutMs: 2 * MINUTE });
+    if (ran.code !== 0) throw new Error(`prettier failed: ${ran.stderr.slice(0, 500)}`);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+/** Runs the given test file, or the whole suite, with the target's own jest, sandboxed. */
+export async function runJest(
+  workdir: string,
+  file?: string,
+  run: Exec = exec,
+  { timeoutMs = Infinity, onSpawn }: JestLimits = {},
+): Promise<JestResult> {
   const temp = await mkdtemp(join(tmpdir(), "rashomon-jest-"));
   try {
     const report = join(temp, "report.json");
-    const ran = await run(
-      "/usr/bin/sandbox-exec",
-      [
-        "-p", "(version 1)(allow default)(deny network*)",
-        join(workdir, "node_modules/.bin/jest"), ...(file ? [file] : []),
-        // --ci: a missing snapshot fails the test instead of being written
-        "--json", `--outputFile=${report}`, "--coverage=false", "--watchman=false", "--ci",
-      ],
-      { cwd: workdir, env: pickEnv("PATH", "HOME", "TMPDIR", "LANG"), timeoutMs: (file ? 2 : 10) * MINUTE },
-    );
+    const command = [
+      join(workdir, "node_modules/.bin/jest"), ...(file ? [file] : []),
+      // --ci: a missing snapshot fails the test instead of being written
+      "--json", `--outputFile=${join(realPath(temp), "report.json")}`, "--coverage=false", "--watchman=false", "--ci",
+      `--cacheDirectory=${join(realPath(temp), "cache")}`,
+    ];
+    const limit = Math.min(timeoutMs, (file ? 2 : 10) * MINUTE);
+    const ran = await sandboxed(run, { workdir, temp, command, timeoutMs: limit, onSpawn });
     let passed = false;
     let failures: string[] = [];
     try {
@@ -118,16 +194,21 @@ function realDeps(anthropicKey: string, onCost?: (cost: Cost) => void): Deps {
     runTarget,
     writeTest,
     writeFix,
-    runJest,
+    runJest: (workdir, file, limits) => runJest(workdir, file, exec, limits),
+    format,
+    buildMutant,
+    stopLeftover,
     openPrOnce,
     waitForGate,
+    viewPr,
+    waitForChecks,
     mergePr,
   };
 }
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
   const env = pickEnv("PATH", "HOME", "TMPDIR", "LANG", "XDG_CONFIG_HOME");
-  const result = await exec("git", args, { cwd, env, timeoutMs: 2 * MINUTE });
+  const result = await exec("git", [...GIT_SAFE, ...args], { cwd, env, timeoutMs: 2 * MINUTE });
   if (result.code !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr.slice(0, 500)}`);
   return result.stdout.trim();
 }
@@ -210,6 +291,23 @@ export async function runCase({
   const finished = load<CaseRecord>(at("outcome"));
   if (finished) return finished;
 
+  // a jest run left over from before a kill
+  const jestPid = at("jest-pid");
+  const leftover = load<number>(jestPid);
+  if (leftover !== undefined) {
+    await deps.stopLeftover(leftover, exec, join(dir, "work-"));
+    rmSync(jestPid);
+  }
+  /** Jest with its process group on disk while it runs. */
+  async function jest(workdir: string, file?: string, timeoutMs?: number): Promise<JestResult> {
+    const limits = { timeoutMs, onSpawn: (pid: number) => save(jestPid, pid) };
+    try {
+      return await deps.runJest(workdir, file, limits);
+    } finally {
+      rmSync(jestPid, { force: true });
+    }
+  }
+
   const result = <T>(step: Step) => load<T>(at(step))!;
   type Compared = { outcome: Outcome; odd: boolean };
   type Written = {
@@ -273,16 +371,25 @@ export async function runCase({
     }
 
     const attempts = at("attempts");
-    const state = load<{ count: number; pid?: number; reason?: string }>(attempts) ?? { count: 0 };
-    if (state.pid) await stopLeftover(state.pid);
+    type Attempts = { count: number; interrupted?: number; running?: boolean; pid?: number; reason?: string };
+    const state = load<Attempts>(attempts) ?? { count: 0 };
+    if (state.pid) await deps.stopLeftover(state.pid);
+    // an attempt cut off by a kill did not fail: it is counted apart
+    if (state.running) {
+      state.count--;
+      state.interrupted = (state.interrupted ?? 0) + 1;
+      state.running = false;
+      save(attempts, state);
+    }
     const agreed = answers().flatMap((a) => (a.status === "answer" ? [a] : []));
     const file = testFile(id);
 
-    while (state.count < 2) {
+    while (state.count < 2 && (state.interrupted ?? 0) < 5) {
       state.count++;
+      state.running = true;
       delete state.pid;
       save(attempts, state);
-      const workdir = join(dir, `work-${state.count}`);
+      const workdir = join(dir, `work-${state.count + (state.interrupted ?? 0)}`);
       try {
         await workCopy(workdir, identity);
         const quotes = agreed.map((a) => a.quote);
@@ -301,6 +408,8 @@ export async function runCase({
           : await deps.writeTest({ ...options, brief: testBrief(theCase, agreed[0]!.value, quotes) });
         if (written.ok) {
           const files = fix ? [sourceFile, file] : [file];
+          // before hashing: the target's CI checks the formatting
+          await deps.format(workdir, files);
           const hashes = Object.fromEntries(files.map((path) => [path, hash(join(workdir, path))]));
           const done: { [key: string]: Json } = { ok: true, workdir, file, hashes };
           if (fix) done.fixed = readFileSync(join(workdir, sourceFile), "utf8");
@@ -310,13 +419,33 @@ export async function runCase({
       } catch (error) {
         state.reason = error instanceof Error ? error.message : String(error);
       }
+      state.running = false;
       save(attempts, state);
       note("write-attempt-failed", { attempt: state.count, reason: state.reason });
     }
-    return { ok: false, reason: `no test after 2 attempts: ${state.reason ?? "interrupted"}` };
+    const tried = state.count < 2 ? `${state.interrupted} interruptions` : "2 attempts";
+    return { ok: false, reason: `no test after ${tried}: ${state.reason ?? "interrupted"}` };
   }
 
   async function prove(): Promise<Json> {
+    const deadline = Date.now() + 10 * MINUTE;
+    const outOfTime = new Error("proving took more than 10 minutes");
+    const timed = async (workdir: string, file?: string) => {
+      const left = deadline - Date.now();
+      if (left <= 0) throw outOfTime;
+      const ran = await jest(workdir, file, left);
+      if (Date.now() >= deadline) throw outOfTime;
+      return ran;
+    };
+    try {
+      return await proveWithin(timed);
+    } catch (error) {
+      if (error !== outOfTime) throw error;
+      return { proven: false, reason: outOfTime.message };
+    }
+  }
+
+  async function proveWithin(timed: (workdir: string, file?: string) => Promise<JestResult>): Promise<Json> {
     const written = result<Written>("write_test");
     if (!written.ok) return { skipped: "no test was written" };
     const { workdir, file, fixed } = written;
@@ -324,6 +453,8 @@ export async function runCase({
     // a restart may have left a planted bug, or the original source, behind
     if (fixed === undefined) await git(workdir, "checkout", "--", sourceFile);
     else writeFileSync(path, fixed);
+    const built = join(workdir, BUILT);
+    rmSync(built, { recursive: true, force: true });
     // The test runs as code: it must not have rewritten itself or anything else before it is published.
     const untouched = async () => {
       const changed = await changes(workdir, exec);
@@ -339,19 +470,37 @@ export async function runCase({
     if (!(await untouched())) return tampered;
 
     if (fixed !== undefined) {
-      const proof = await proveFix(workdir, file, fixed);
+      const proof = await proveFix(timed, workdir, file, fixed);
       return (await untouched()) ? proof : tampered;
     }
 
-    const real = await deps.runJest(workdir, file);
+    const real = await timed(workdir, file);
     if (!real.passed) return { proven: false, reason: `the test does not pass on the real code: ${real.detail}` };
 
     const original = readFileSync(path, "utf8");
+    const ran = result<RunResult>("run_target");
+    const expected = ran.status === "value" ? pick(ran.value, fn.field) : undefined;
+    /** Whether the library, rebuilt with this source, gives another value for the case. */
+    const changesResult = async (source: string) => {
+      try {
+        const mutant = { targetDir, modulePath: target.modulePath, sourceFile, source, into: built };
+        const got = await deps.runTarget({ modulePath: deps.buildMutant(mutant), fn: fn.fn, input });
+        const value = got.status === "value" ? pick(got.value, fn.field) : undefined;
+        return value === undefined || expected === undefined || !same(value, expected);
+      } finally {
+        rmSync(built, { recursive: true, force: true });
+      }
+    };
+    if (await changesResult(original)) {
+      return { proven: false, reason: "the rebuilt source does not give the library's result, so no bug can be judged" };
+    }
     let caught: string | undefined;
     for (const bug of plantBugsInFile(original, fn.fn)) {
+      // a bug that leaves this case's result alone says nothing about the test
+      if (!(await changesResult(bug.source))) continue;
       writeFileSync(path, bug.source);
       try {
-        if ((await deps.runJest(workdir, file)).assertionFailed) caught = bug.label;
+        if ((await timed(workdir, file)).assertionFailed) caught = bug.label;
       } finally {
         writeFileSync(path, original);
       }
@@ -362,12 +511,17 @@ export async function runCase({
   }
 
   /** The test must catch the original code, pass with the fix, and the whole suite must still pass. */
-  async function proveFix(workdir: string, file: string, fixed: string): Promise<{ proven: boolean; reason?: string }> {
+  async function proveFix(
+    timed: (workdir: string, file?: string) => Promise<JestResult>,
+    workdir: string,
+    file: string,
+    fixed: string,
+  ): Promise<{ proven: boolean; reason?: string }> {
     const real = result<RunResult>("run_target");
     await git(workdir, "checkout", "--", sourceFile);
     let before: JestResult;
     try {
-      before = await deps.runJest(workdir, file);
+      before = await timed(workdir, file);
     } finally {
       writeFileSync(join(workdir, sourceFile), fixed);
     }
@@ -376,9 +530,9 @@ export async function runCase({
     if (!before.assertionFailed && !sameError) {
       return { proven: false, reason: "the test does not fail on the original source" };
     }
-    const after = await deps.runJest(workdir, file);
+    const after = await timed(workdir, file);
     if (!after.passed) return { proven: false, reason: `the test does not pass with the fix: ${after.detail}` };
-    const suite = await deps.runJest(workdir);
+    const suite = await timed(workdir);
     if (!suite.passed) return { proven: false, reason: `the test suite does not pass with the fix: ${suite.detail}` };
     return { proven: true };
   }
@@ -390,20 +544,25 @@ export async function runCase({
     const { workdir, hashes, fixed } = result<Written>("write_test");
     const fix = fixed !== undefined;
     const agreed = answers().flatMap((a) => (a.status === "answer" ? [a] : []));
-    // JSON escapes newlines, so no value can close its fence
-    const fence = (value: unknown) => ["```json", JSON.stringify(value, null, 2), "```"];
+    // the fence is longer than any run of backticks inside, so nothing quoted is read as Markdown
+    const fence = (text: string, language = "text") => {
+      const ticks = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((run) => run[0].length + 1)));
+      return [`${ticks}${language}`, text, ticks];
+    };
+    const json = (value: unknown) => fence(JSON.stringify(value, null, 2), "json");
     const body = [
       `Input of \`${fn.fn}\`:`,
-      ...fence(input),
-      ...(fix ? ["What the code returned:", ...fence(result<RunResult>("run_target"))] : []),
-      `Agreed value of \`${fn.field || "the whole result"}\`: \`${JSON.stringify(agreed[0]!.value)}\``,
-      "",
-      ...agreed.map((a) => `- ${a.model}: "${a.quote.replace(/\s+/g, " ")}"`),
+      ...json(input),
+      ...(fix ? ["What the code returned:", ...json(result<RunResult>("run_target"))] : []),
+      `Agreed value of \`${fn.field || "the whole result"}\`:`,
+      ...json(agreed[0]!.value),
+      ...agreed.flatMap((a) => [`${a.model} quoted:`, ...fence(a.quote)]),
       "",
       ...(fix
         ? ["This changes behaviour. A person must decide. Rashomon will not merge it."]
         : [
-            `Planted bug that the test caught: \`${proof.bug}\``,
+            "Planted bug that the test caught:",
+            ...fence(proof.bug!),
             "",
             "The witnesses agreed and the code matches. That is a clue, not proof.",
           ]),
@@ -432,6 +591,12 @@ export async function runCase({
       headSha: pr.headSha,
       timeoutMs: 15 * MINUTE,
     });
+    if (status === "UNKNOWN") {
+      // thrown, the step stays unfinished and a later run asks again; the third silence is final
+      const runs = (load<number>(at("gate-unknown")) ?? 0) + 1;
+      save(at("gate-unknown"), runs);
+      if (runs < 3) throw new Error(`SonarQube gave no answer (run ${runs} of 3); run the case again`);
+    }
     return { status };
   }
 
@@ -447,7 +612,20 @@ export async function runCase({
     if (outcome !== "match" || committed !== `A\t${testFile(id)}`) {
       throw new Error(`refusing to merge a ${outcome} case that commits: ${committed.slice(0, 500)}`);
     }
-    await deps.mergePr({ repo: target.repo, allowedRepo: target.repo, number: pr.number!, headSha: pr.headSha });
+    const ref = { repo: target.repo, allowedRepo: target.repo, number: pr.number! };
+    const state = async () => checkPr(await deps.viewPr(ref), testFile(id), pr.headSha);
+    if ((await state()) === "MERGED") return { merged: true };
+    const ci = await deps.waitForChecks(ref);
+    if (ci.status === "failed" || ci.status === "timeout") return { merged: false, reason: ci.reason };
+    if (ci.status === "none") {
+      note("ci-not-enabled");
+      const suite = await jest(workdir);
+      if (!suite.passed) {
+        return { merged: false, reason: `no CI ran and the test suite does not pass locally: ${suite.detail}` };
+      }
+    }
+    // read again right before merging: the checks may have taken minutes
+    if ((await state()) !== "MERGED") await deps.mergePr({ ...ref, headSha: pr.headSha });
     return { merged: true };
   }
 
@@ -465,8 +643,13 @@ export async function runCase({
     const pr = result<Opened>("open_pr");
     if (pr.skipped) return { status: "checked", reason: pr.skipped };
     const sonar = result<Gate>("gate").status;
-    if (sonar !== "OK") return { status: "needs-approval", reason: `the pull request is left open: SonarQube gate ${sonar}` };
-    if (!result<{ merged?: boolean }>("merge").merged) return { status: "checked", reason: "publishing is off" };
+    if (sonar !== "OK") {
+      const gave = sonar === "UNKNOWN" ? "SonarQube gave no answer (gate UNKNOWN)" : `SonarQube gate ${sonar}`;
+      return { status: "needs-approval", reason: `the pull request is left open: ${gave}` };
+    }
+    const merge = result<{ merged?: boolean; reason?: string }>("merge");
+    if (merge.reason) return { status: "needs-approval", reason: `the pull request is left open: ${merge.reason}` };
+    if (!merge.merged) return { status: "checked", reason: "publishing is off" };
     return { status: "merged", reason: "the proven test passed SonarQube and was merged" };
   }
 
@@ -478,7 +661,9 @@ export async function runCase({
     const proof = result<Proof>("prove_test");
     if (!proof.proven) return `${differs}; no fix: ${proof.reason}`;
     if (result<Opened>("open_pr").skipped) return differs;
-    return `${differs}; a person must decide on the possible fix (SonarQube gate ${result<Gate>("gate").status})`;
+    const sonar = result<Gate>("gate").status;
+    const gave = sonar === "UNKNOWN" ? "SonarQube gave no answer" : `SonarQube gate ${sonar}`;
+    return `${differs}; a person must decide on the possible fix (${gave})`;
   }
 
   async function record(): Promise<Json> {

@@ -101,7 +101,9 @@ export function createWitnesses(options: {
     WITNESSES.map(
       ({ id, model }) =>
         // serverTools: without this Anthropic's API gets web search and fetch by default.
-        new AnthropicMessagesProvider({ id, model, authMode: "apiKey", token: () => options.apiKey, serverTools: false }),
+        new AnthropicMessagesProvider({
+          id, model, authMode: "apiKey", token: () => options.apiKey, serverTools: false, totalTimeoutMs: 180_000,
+        }),
     );
   const app = createOmega({
     providers,

@@ -3,14 +3,17 @@ import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import type { Exec, ExecOptions, ExecResult } from "../src/exec.ts";
-import { fixBrief, stopLeftover, testBrief, writeFix, writeTest, type Cost } from "../src/tirion.ts";
+import { fixBrief, GIT_SAFE, stopLeftover, testBrief, writeFix, writeTest, type Cost } from "../src/tirion.ts";
 
 const done = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "", timedOut: false });
 
 function fake(status: string, outcome = "completed") {
   const seen: { args: string[]; options?: ExecOptions } = { args: [] };
   const run: Exec = async (command, args, options) => {
-    if (command === "git") return done(args[0] === "status" ? status : "abc\n");
+    if (command === "git") {
+      assert.deepEqual(args.slice(0, 4), GIT_SAFE);
+      return done(args[4] === "status" ? status : "abc\n");
+    }
     assert.equal(command, "tirion");
     Object.assign(seen, { args, options });
     const file = args[args.indexOf("--result-file") + 1]!;
@@ -64,7 +67,7 @@ test("each Tirion run that started is costed once, also when it fails", async ()
   const cost = async (result: object | undefined, timedOut = false) => {
     const seen: Cost[] = [];
     const run: Exec = async (command, args) => {
-      if (command === "git") return done(args[0] === "status" ? "" : "abc\n");
+      if (command === "git") return done(args[4] === "status" ? "" : "abc\n");
       if (result) await writeFile(args[args.indexOf("--result-file") + 1]!, JSON.stringify(result));
       return { ...done(), timedOut };
     };
@@ -122,6 +125,9 @@ test("only a leftover Tirion process is killed", async () => {
   try {
     assert.equal(await stopLeftover(child.pid!, async () => done("vim notes.txt\n")), false);
     assert.equal(process.kill(child.pid!, 0), true);
+    // another mark, as for jest: the work folder
+    const jest = async () => done("node /state/abc/work-1/node_modules/.bin/jest\n");
+    assert.equal(await stopLeftover(child.pid!, jest, "/state/other/work-"), false);
     assert.equal(await stopLeftover(child.pid!, async () => done("tirion --prompt @brief\n")), true);
     assert.equal(await exited, "SIGKILL");
   } finally {

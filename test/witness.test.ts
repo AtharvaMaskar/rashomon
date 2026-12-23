@@ -71,6 +71,37 @@ test("the Anthropic request carries the key and model and offers no tool", async
   assert.equal(sent[0]!.body.tools, undefined);
 });
 
+test("a witness call is cut off after three minutes, even while nothing fails", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // an answer that keeps arriving, so that no idle limit ends it
+  let ping = () => {};
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        ping = () => stream.enqueue(new TextEncoder().encode('event: ping\ndata: {"type":"ping"}\n\n'));
+        init.signal!.addEventListener("abort", () => stream.error(init.signal!.reason));
+        ping();
+      },
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  });
+  let failed = "";
+  createWitnesses({ apiKey: "test-key" })(0, request).catch((error) => (failed = String(error)));
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  await settle();
+  for (let seconds = 30; seconds < 180; seconds += 30) {
+    t.mock.timers.tick(30_000);
+    ping();
+    await settle();
+  }
+  assert.equal(failed, "");
+  t.mock.timers.tick(30_000);
+  await settle();
+  assert.match(failed, /totalTimeoutMs/);
+});
+
 test("each witness call is costed from its usage, or five cents without it", async () => {
   const usage = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadInputTokens: 900_000 };
   const providers = WITNESSES.map(({ id }, i) =>
