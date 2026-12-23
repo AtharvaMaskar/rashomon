@@ -4,14 +4,12 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { createProviderFromModel } from "@future-agi/omega-core";
 import { isObject } from "./boundaries.ts";
 import { ANGLES, moveTeam, newMap, nextSquare, record, regionKey, type Angle, type MapState, type Square } from "./map.ts";
 import { loadExcerpts } from "./rules.ts";
 import { loadRun } from "./runs.ts";
-import { metered } from "./night.ts";
 import { createPlainScout, createScout } from "./scout.ts";
-import { createSpend } from "./spend.ts";
+import { createSpend, type Cost } from "./spend.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
 
@@ -456,11 +454,7 @@ async function main() {
   if (chosen.designs.includes("plain")) {
     mkdirSync(out, { recursive: true });
     const spend = createSpend(join(out, "spend.jsonl"), LIMIT_USD);
-    const provider = metered(
-      createProviderFromModel("anthropic:claude-sonnet-5-6", { apiKey, providerDefaults: false }),
-      (cost) => spend.add(cost),
-    );
-    const options = { providers: [provider], model: provider.id };
+    const options = { apiKey, onCost: (cost: Cost) => spend.add(cost) };
     scouts = { suggest: createScout(options), plain: createPlainScout(options), spend };
   } else scouts = { suggest: createScout({ apiKey }) };
   const summary = await basinRun({

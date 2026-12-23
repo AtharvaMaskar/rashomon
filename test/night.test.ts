@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { scriptedModel } from "@future-agi/omega-core/testing";
 import { createScout } from "../src/scout.ts";
-import { metered, parseConfig, readLog, runNight, type NightDeps } from "../src/night.ts";
+import { parseConfig, readLog, runNight, type NightDeps } from "../src/night.ts";
 import { createSpend, type Cost } from "../src/spend.ts";
 import { newSurvey } from "../src/survey.ts";
 import { fakeDeps, finished, makeConfig, TARGETS } from "./fixtures/night.ts";
@@ -243,7 +243,7 @@ test("scout replies are priced", async () => {
     turns: [{ content: '{"suggestions":[]}', usage: { inputTokens: 1_000_000, outputTokens: 100_000 } }],
   });
   const costs: Cost[] = [];
-  const suggest = createScout({ providers: [metered(provider, (cost) => costs.push(cost))], model: "scripted" });
+  const suggest = createScout({ providers: [provider], model: "scripted", onCost: (cost) => costs.push(cost) });
   await suggest({ target: TARGETS[0]!, angle: "money", rules: "", code: "", tried: [] });
   assert.deepEqual(costs.map((c) => c.usd), [3.5]);
 });

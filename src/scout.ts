@@ -1,5 +1,6 @@
 // Adapted from references/omega/examples/cookbook/07-structured-extraction/index.mjs @ 7a8d395b (Apache-2.0)
 import {
+  type ModelUsage,
   agent,
   createOmega,
   createProviderFromModel,
@@ -9,6 +10,7 @@ import {
 } from "@future-agi/omega-core";
 import { getPath, isObject } from "./boundaries.ts";
 import { ANGLES, type Angle, type Square } from "./map.ts";
+import type { Cost } from "./spend.ts";
 import { HMRC, type TargetFn } from "./targets/hmrc.ts";
 import type { Json } from "./types.ts";
 
@@ -148,14 +150,28 @@ type Options = {
   /** Replaces the Anthropic provider; one of them must have the id `model`. */
   providers?: ModelProvider[];
   model?: string;
+  /** Called with the price of every reply. */
+  onCost?: (cost: Cost) => void;
 };
 type OnInvalid = (bad: { input: Json; reason: string; why: string }) => void;
 
-/** The one agent both prompts go to, so model and settings are the same. */
-function scoutApp({ apiKey, providers, model = "claude-sonnet-5-6" }: Options) {
+const SCOUT_MODEL = "claude-sonnet-5-6";
+// ponytail: a fixed price, every input token at the cache-write rate, so the spend is never under-counted.
+const PRICE = { input: 2.5, output: 10 };
+const UNKNOWN_USD = 0.05;
+
+/** The price of what Omega says a run used, or of an unknown reply. */
+function price(usage: ModelUsage | undefined): number {
+  const { inputTokens: input, outputTokens: out, reasoningTokens: reasoning = 0 } = usage ?? {};
+  if (![input, out, reasoning].every((n) => Number.isFinite(n) && n! >= 0)) return UNKNOWN_USD;
+  return (input! * PRICE.input + (out! + reasoning) * PRICE.output) / 1e6;
+}
+
+/** The one agent both prompts go to, so model and settings are the same. Returns a function that asks it. */
+function scoutApp({ apiKey, providers, model = SCOUT_MODEL, onCost }: Options) {
   // providerDefaults: false keeps the provider's own server tools, such as web search, off.
   const used = providers ?? [createProviderFromModel(`anthropic:${model}`, { apiKey, providerDefaults: false })];
-  return createOmega({
+  const app = createOmega({
     providers: used,
     agents: [
       agent({
@@ -168,6 +184,20 @@ function scoutApp({ apiKey, providers, model = "claude-sonnet-5-6" }: Options) {
       }),
     ],
   });
+  const report = (usage: ModelUsage | undefined) => onCost?.({ source: "claude", model: SCOUT_MODEL, usd: price(usage) });
+  // The usage of the whole run, not of one provider method: Omega streams replies, so counting inside `generate` counts nothing.
+  return async function ask<T>(prompt: string, shape: ReturnType<typeof jsonObjectOutput<T>>): Promise<T> {
+    try {
+      const reply = await app.runJson(prompt, { output: shape });
+      report(reply.usage);
+      return reply.value;
+    } catch (error) {
+      // a failed call is counted only when its usage is known
+      const usage = (error as { usage?: ModelUsage } | null)?.usage;
+      if (usage) report(usage);
+      throw error;
+    }
+  };
 }
 
 function checkAll(target: TargetFn, suggestions: Suggestion[], onInvalid?: OnInvalid): Suggestion[] {
@@ -181,9 +211,9 @@ function checkAll(target: TargetFn, suggestions: Suggestion[], onInvalid?: OnInv
 }
 
 export function createPlainScout(options: Options) {
-  const app = scoutApp(options);
+  const ask = scoutApp(options);
   return async function suggest({ onInvalid, ...args }: PlainArgs & { onInvalid?: OnInvalid }): Promise<PlainReply> {
-    const { value } = await app.runJson(buildPlainPrompt(args), { output: plainOutput });
+    const value = await ask(buildPlainPrompt(args), plainOutput);
     return {
       suggestions: checkAll(args.target, value.suggestions, onInvalid),
       message: String(value.message ?? "").slice(0, MAX_MESSAGE),
@@ -193,7 +223,7 @@ export function createPlainScout(options: Options) {
 }
 
 export function createScout(options: Options) {
-  const app = scoutApp(options);
+  const ask = scoutApp(options);
   return async function suggest({
     onInvalid,
     onNext,
@@ -203,8 +233,7 @@ export function createScout(options: Options) {
     /** Called only when `shared` is given and the reply names a known function and angle. */
     onNext?: (next: Square) => void;
   }): Promise<Suggestion[]> {
-    const wanted = args.shared === undefined ? output : outputWithNext;
-    const { value } = await app.runJson(buildScoutPrompt(args), { output: wanted });
+    const value = await ask(buildScoutPrompt(args), args.shared === undefined ? output : outputWithNext);
     const { targetId, angle } = (args.shared !== undefined && value.next) || {};
     if (HMRC.some((t) => t.id === targetId) && (ANGLES as readonly unknown[]).includes(angle)) {
       onNext?.({ targetId: targetId!, angle: angle as Angle });

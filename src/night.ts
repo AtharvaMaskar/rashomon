@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFil
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { createProviderFromModel, type ModelProvider } from "@future-agi/omega-core";
 import { boundaryInputs, isObject } from "./boundaries.ts";
 import { caseId } from "./case-id.ts";
 import { runCase, type CaseRecord, type Target } from "./case-workflow.ts";
@@ -81,7 +80,6 @@ export type NightState = {
 };
 
 const TEAMS = ["team-1", "team-2", "team-3", "team-4"];
-const SCOUT_MODEL = "claude-sonnet-5-6";
 const MINUTE = 60_000;
 const MAX_STARTS = 6;
 const MAX_TRIED = 150;
@@ -89,34 +87,10 @@ const SWARM_PER_BOUNDARY = 4;
 // ponytail: a generous guess at one scout call, held back for each before a round; a dearer call overshoots by the difference.
 const CALL_USD = 0.1;
 
-// ponytail: a fixed price, every input token at the cache-write rate, so the spend is never under-counted.
-const PRICE = { input: 2.5, output: 10 };
-
-/** Reports the price of every reply the provider gives. */
-export function metered(provider: ModelProvider, onCost: (cost: Cost) => void): ModelProvider {
-  const generate = provider.generate.bind(provider);
-  provider.generate = async (request) => {
-    const response = await generate(request);
-    const count = (n: unknown) => (typeof n === "number" && n > 0 && Number.isFinite(n) ? n : 0);
-    const { inputTokens, outputTokens, reasoningTokens } = response.usage ?? {};
-    const usd =
-      (count(inputTokens) * PRICE.input + (count(outputTokens) + count(reasoningTokens)) * PRICE.output) / 1e6;
-    onCost({ source: "claude", model: SCOUT_MODEL, usd });
-    return response;
-  };
-  return provider;
-}
-
 function realDeps(apiKey: string): NightDeps {
   return {
     runCase,
-    scout: ({ onCost, ...args }) => {
-      const provider = metered(
-        createProviderFromModel(`anthropic:${SCOUT_MODEL}`, { apiKey, providerDefaults: false }),
-        onCost,
-      );
-      return createScout({ providers: [provider], model: provider.id })(args);
-    },
+    scout: ({ onCost, ...args }) => createScout({ apiKey, onCost })(args),
     surveyStep,
     rulesFor,
     targets: HMRC,
