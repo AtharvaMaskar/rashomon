@@ -283,7 +283,7 @@ test("Live says in words what the run did", async () => {
     progress: { counts: { gap: 16, merged: 1 } }, log, logTotal: 2, kills: { n: 2, recovered: 2 },
   };
   const byId = await render(view);
-  const text = byId("live").text;
+  const text = `${byId("stage").text} ${byId("live").text}`; // the town and its dialogue box, then the panel
   for (const said of [
     "a tax calculator", "Three witnesses are working out what the rules say about Income tax (yearly taxable income £30,000, tax year 2025/26). They can't see the code.",
     "Three witnesses answered  (now)", "17 situations checked", "1 new test added to the code", "0 fixes waiting for you", "2 deliberate shutdowns, both recovered",
@@ -293,7 +293,16 @@ test("Live says in words what the run did", async () => {
   assert.doesNotMatch(text, /calculateIncomeTax\b.*cumulative|boundary|\bgap\b/);
 
   const over = await render({ ...view, project: "shop", progress: { startedAt: 0, finishedAt: 22 * 60_000 } });
-  assert.match(over("live").text, /nobody thought about in shop,.*The night is over\. It ran for 22 minutes\./);
+  assert.match(over("live").text, /nobody thought about in shop,/);
+  assert.match(over("stage").text, /The night is over\. It ran for 22 minutes\./);
+});
+
+test("the town's pictures and fonts are served, and nothing else from its folder", async (t) => {
+  const { get } = await serve(t);
+  for (const name of ["map.png", "folk.png", "windmill.png", "campfire.png", "waterfall.png", "vcr_osd_mono.ttf", "upheaval_pro.ttf"]) {
+    assert.equal((await get(`/town/${name}`)).status, 200, name);
+  }
+  for (const path of ["/town/CREDITS.md", "/town/../page.ts", "/town/%2e%2e/page.ts"]) assert.equal((await get(path)).status, 404, path);
 });
 
 test("Findings puts each case in its group, in words, with only a GitHub link", async () => {

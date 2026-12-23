@@ -58,12 +58,45 @@ input[type=range] { flex: 1 1 200px; min-width: 0; accent-color: var(--amber); }
 blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--amber); }
 pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* The game: the town on the left, a paper panel with wooden tabs on the right */
+@font-face { font-family: Upheaval; src: url(/town/upheaval_pro.ttf); }
+@font-face { font-family: VCR; src: url(/town/vcr_osd_mono.ttf); }
+body { background: #101b16; font: 15px/1.5 VCR, ui-monospace, monospace; }
+#game { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(400px, 1fr); gap: 20px; height: 100vh; padding: 14px 20px 20px; }
+#field { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#stage { width: 100%; max-width: calc((100vh - 270px) * 1.5385); }
+header { padding: 0; margin: 0; width: 100%; max-width: calc((100vh - 270px) * 1.5385); }
+.brand { font: 44px/1 Upheaval, VCR, monospace; color: #ffc23d; text-shadow: 3px 3px 0 #5a2d12; }
+canvas.town, .talk, main, [role=tab], .numbers li, button, select { border: 4px solid #2b1a0e; }
+canvas.town { box-shadow: 0 0 0 4px #8a5a33, 0 0 0 8px #2b1a0e; margin: 12px 0 16px; image-rendering: auto; }
+button, select { background: #8a5a33; color: #fff3d6; font-family: inherit; box-shadow: inset 0 3px 0 #b47d4b, inset 0 -3px 0 #63391b; border-width: 3px; }
+button:hover, [role=tab]:hover { background: #a06b3f; }
+.talk { background: #f3e6c4; color: #2b1b10; padding: 10px 18px; box-shadow: inset 0 0 0 3px #d2b27a; min-height: 92px; }
+.talk .now { font-size: 21px; margin: 0; } .talk .note { color: #6a4f35; margin: 2px 0 0; font-size: 14px; }
+#panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+[role=tablist] { border: 0; margin: 0 0 -4px 8px; gap: 4px; z-index: 1; flex-wrap: nowrap; }
+[role=tab] { padding: 9px 11px; font-size: 14px; color: #ffe9bf; white-space: nowrap; }
+[role=tab][aria-selected=true] { background: #f3e6c4; color: #2b1b10; border-bottom-color: #f3e6c4; box-shadow: inset 0 3px 0 #fff8e2; }
+main { --ink: #f3e6c4; --paper: #2b1b10; --dim: #6a4f35; --rule: #cdb07c; --amber: #9c3d0c; color-scheme: light; background: var(--ink); color: var(--paper); margin: 0; max-width: none; padding: 16px 20px 32px; flex: 1; min-height: 0; overflow-y: auto; box-shadow: inset 0 0 0 4px #d2b27a; outline: 0; }
+main h1, main h2 { font: 24px/1.15 Upheaval, VCR, monospace; letter-spacing: .01em; color: #7a2f0b; }
+main h1 { font-size: 30px; margin-top: 4px; }
+main section { scroll-margin-top: 32px; }
+main { scrollbar-color: #8a5a33 #e6d3a3; }
+main .case { background: none; color: inherit; box-shadow: none; } main .case[aria-expanded=true] { color: var(--amber); }
+.numbers { grid-template-columns: 1fr 1fr; gap: 10px; } .numbers li { border-width: 3px; background: #ffe7a8; font-size: 15px; padding: 8px 10px; }
+.log { max-height: none; }
+main .map th, main .map td { border-color: var(--ink); }
+main .l0 { background: #e6d3a3; color: #6a4f35; } main .l1 { background: #f0cf85; } main .l2 { background: #edbf62; } main .l3 { background: #e9ae42; } main .l4, main .l5, main .l6 { color: #2b1b10; background: #e0942a; }
+@media (max-width: 1050px) { #game { display: block; height: auto; } #panel { margin-top: 20px; } [role=tablist] { flex-wrap: wrap; } #stage, header { max-width: none; } }
 </style>
 </head>
 <body>
-<header>
-  <p class="brand">Rashomon <span id="stale" role="status"></span></p>
-  <p id="public" hidden></p>
+<div id="game">
+<div id="field">
+  <header><p class="brand">Rashomon <span id="stale" role="status"></span></p><p id="public" hidden></p></header>
+  <div id="stage"></div>
+</div>
+<div id="panel">
   <div role="tablist" aria-label="Views">
     <button role="tab" id="tab-live" aria-controls="live">Live</button>
     <button role="tab" id="tab-findings" aria-controls="findings">Findings</button>
@@ -71,14 +104,15 @@ pre { white-space: pre-wrap; margin: 4px 0; font-size: 14px; }
     <button role="tab" id="tab-how" aria-controls="how">How it works</button>
     <button role="tab" id="tab-log" aria-controls="log">Log</button>
   </div>
-</header>
-<main>
+<main tabindex="-1">
   <section id="live" role="tabpanel" aria-labelledby="tab-live"></section>
   <section id="findings" role="tabpanel" aria-labelledby="tab-findings" hidden></section>
   <section id="report" role="tabpanel" aria-labelledby="tab-report" hidden></section>
   <section id="how" role="tabpanel" aria-labelledby="tab-how" hidden></section>
   <section id="log" role="tabpanel" aria-labelledby="tab-log" hidden></section>
 </main>
+</div>
+</div>
 <script nonce="__NONCE__">
 "use strict";
 const VIEWS = ["live", "findings", "report", "how", "log"];
@@ -422,10 +456,17 @@ function filterChooser(id) {
   return el("div", { class: "bar" }, el("label", { for: id }, "Show"), chooser);
 }
 
-const logList = (entries, limit) => [
+/** The same words many times in a row become one line. */
+const joined = (entries) => entries.reduce((kept, entry) => {
+  const last = kept.at(-1);
+  if (last && last.text === entry.text) last.times += 1;
+  else kept.push({ ...entry, times: 1 });
+  return kept;
+}, []);
+const logList = (all, limit, entries = joined(all)) => [
   entries.length
-    ? el("ul", { class: "plain" }, entries.slice(0, limit).map(({ line, text }) =>
-        el("li", null, el("span", { class: "note" }, `${clock(line.at)} `), text)))
+    ? el("ul", { class: "plain" }, entries.slice(0, limit).map(({ line, text, times }) =>
+        el("li", null, el("span", { class: "note" }, `${clock(line.at)} `), text, times > 1 ? el("span", { class: "note" }, ` (${times} times)`) : null)))
     : el("p", { class: "note" }, "Nothing to show."),
   entries.length > limit ? el("p", { class: "note" }, `${entries.length - limit} older lines are in the download.`) : null,
 ];
@@ -678,7 +719,7 @@ function paintTown(town) {
   }
 
   const write = (text, x, y, size, color, weight = 600) => {
-    g.font = `${weight} ${size}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${weight} ${size}px VCR, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
     g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "rgba(10,14,34,.9)"; g.strokeText(text, x, y);
     g.fillStyle = color; g.fillText(text, x, y);
   };
@@ -700,7 +741,7 @@ function paintTown(town) {
     g.strokeStyle = "#b5542f"; g.lineWidth = 2; g.beginPath(); g.moveTo(x - w / 2, y - h / 2); g.lineTo(x, y + 2); g.lineTo(x + w / 2, y - h / 2); g.stroke();
   };
   const bubble = (text, x, y) => {
-    g.font = "600 17px system-ui, sans-serif";
+    g.font = "17px VCR, monospace";
     const w = g.measureText(text).width + 24, left = Math.max(6, Math.min(TOWN_W - w - 6, x - w / 2));
     g.fillStyle = "#0f1729"; g.fillRect(left - 3, y - 36, w + 6, 34); g.fillRect(left, y - 39, w, 40);
     g.fillStyle = "#fdf8ea"; g.fillRect(left, y - 36, w, 34);
@@ -820,18 +861,16 @@ function buildLive() {
     numbers: el("div", null),
   };
   ui.speed.value = String(speed);
+  put(byId("stage"),
+    el("div", { class: "bar" }, ui.mode, ui.clock),
+    ui.town.canvas,
+    el("div", { class: "bar" }, ui.play, el("label", { for: "speed" }, "Speed"), ui.speed, ui.back, ui.slider),
+    el("div", { class: "talk" }, ui.now, ui.quiet));
   put(byId("live"),
-    el("h1", null, ui.intro),
-    el("h2", null, "Right now"), ui.now,
-    el("div", { class: "stage" },
-      el("div", null,
-        el("div", { class: "bar" }, ui.mode, ui.clock),
-        ui.town.canvas,
-        el("div", { class: "bar" }, ui.play, el("label", { for: "speed" }, "Speed"), ui.speed, ui.back, ui.slider),
-        ui.quiet),
-      el("div", null, el("h2", null, "What happened"), ui.chooser, ui.lines)),
+    ui.intro,
+    ui.numbers,
     el("h2", null, "This situation, step by step"), ui.journey,
-    el("h2", null, "So far"), ui.numbers);
+    el("h2", null, "What happened"), ui.chooser, ui.lines);
 }
 
 /** Everything that follows the time bar. */
@@ -1350,6 +1389,7 @@ function show() {
     tab.tabIndex = view === current ? 0 : -1;
     byId(view).hidden = view !== current;
   }
+  if (data) document.querySelector("main").scrollTop = 0;
 }
 
 VIEWS.forEach((view, i) => {
