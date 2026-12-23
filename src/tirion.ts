@@ -31,12 +31,14 @@ export async function changes(workdir: string, run: Exec): Promise<{ status: str
 export async function writeTest({
   workdir,
   brief,
+  expectedFile,
   timeoutMs,
   onSpawn,
   run = exec,
 }: {
   workdir: string;
   brief: string;
+  expectedFile: string;
   timeoutMs: number;
   onSpawn?: (pid: number) => void;
   run?: Exec;
@@ -72,7 +74,7 @@ export async function writeTest({
     if ((await git(workdir, ["rev-parse", "HEAD"], run)) !== head) return fail("Tirion moved HEAD");
     const changed = await changes(workdir, run);
     if (!changed.length) return fail("Tirion changed no files");
-    const bad = changed.find(({ status, path }) => /[DRCU]/.test(status) || !path.endsWith(".test.ts"));
+    const bad = changed.find(({ status, path }) => status !== "??" || path !== expectedFile);
     if (bad) return fail(`Tirion made a change that is not allowed: ${bad.status.trim()} ${bad.path}`);
 
     let result;
@@ -95,8 +97,11 @@ export async function writeTest({
   }
 }
 
+/** The one file Tirion is asked to add for a case. */
+export const testFile = (caseId: string) => `src/rashomon-${caseId}.test.ts`;
+
 export function testBrief(case_: Case, expected: Json, quotes: string[]): string {
-  const file = `src/rashomon-${case_.id}.test.ts`;
+  const file = testFile(case_.id);
   // JSON escapes newlines, so no line of the data can close the fence
   const data = JSON.stringify({ fn: case_.fn, input: case_.input, field: case_.field, expected, quotes }, null, 2);
   return `Write exactly one new jest test file: ${file}

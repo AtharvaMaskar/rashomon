@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import ts from "typescript";
-import { plantBugs } from "../src/planted-bug.ts";
+import { plantBugs, plantBugsInFile } from "../src/planted-bug.ts";
 
 const parses = (source: string) =>
   ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.Latest } })
@@ -76,6 +76,27 @@ test("skips returns of nested functions and stops at 12", () => {
   assert.deepEqual(plantBugs(nested, "f").map((bug) => bug.source), [nested.replace("return x", "return 0")]);
   const many = `export function f() { return [${"1,".repeat(30)}]; }`;
   assert.equal(plantBugs(many, "f").length, 12);
+});
+
+test("a file's bugs start in the function, then reach its helpers in source order", () => {
+  const source = `const first = (a: number) => a > 0;
+export function f(a: number) { return first(a); }
+function last(a: number) { return a - 1; }
+`;
+  assert.deepEqual(
+    plantBugsInFile(source, "f").map((bug) => bug.label),
+    [
+      "line 2: first(a) -> 0",
+      "line 1: a > 0 -> 0",
+      "line 1: > -> >=",
+      "line 1: 0 -> 1",
+      "line 3: a - 1 -> 0",
+      "line 3: - -> +",
+      "line 3: 1 -> 2",
+    ],
+  );
+  const many = `function a() { return [${"1,".repeat(30)}]; }\nfunction b() { return [${"1,".repeat(30)}]; }`;
+  assert.equal(plantBugsInFile(many, "a").length, 40);
 });
 
 test("an unknown function gives an empty list", () => {

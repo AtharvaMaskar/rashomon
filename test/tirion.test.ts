@@ -19,16 +19,26 @@ function fake(status: string, outcome = "completed") {
   };
   return { run, seen };
 }
-const write = (run: Exec) => writeTest({ workdir: "/work", brief: "brief", timeoutMs: 60_000, run });
+const write = (run: Exec) =>
+  writeTest({ workdir: "/work", brief: "brief", expectedFile: "src/a.test.ts", timeoutMs: 60_000, run });
 
 test("a new test file is a success", async () => {
-  const { run, seen } = fake("?? src/rashomon-a.test.ts\0");
-  assert.deepEqual(await write(run), { ok: true, files: ["src/rashomon-a.test.ts"], costNote: "model steps: 4, model: unknown" });
+  const { run, seen } = fake("?? src/a.test.ts\0");
+  assert.deepEqual(await write(run), { ok: true, files: ["src/a.test.ts"], costNote: "model steps: 4, model: unknown" });
   assert.equal(seen.args[seen.args.indexOf("--timeout") + 1], "60");
 });
 
-test("no change, a non-test file, a deletion, a rename and an unfinished run are failures", async () => {
-  const bad = ["", "?? src/a.test.ts\0 M src/tax.ts\0", " D src/a.test.ts\0", "R  src/b.test.ts\0src/a.test.ts\0"];
+test("anything but the one expected file, newly added, is a failure, as is an unfinished run", async () => {
+  const bad = [
+    "",
+    "?? src/a.test.ts\0 M src/tax.ts\0",
+    "?? src/a.test.ts\0?? src/b.test.ts\0",
+    "?? src/b.test.ts\0",
+    " M src/a.test.ts\0",
+    "A  src/a.test.ts\0",
+    " D src/a.test.ts\0",
+    "R  src/b.test.ts\0src/a.test.ts\0",
+  ];
   for (const status of bad) assert.equal((await write(fake(status).run)).ok, false, status);
   assert.equal((await write(fake("?? src/a.test.ts\0", "incomplete").run)).ok, false);
 });
